@@ -395,10 +395,12 @@ CREATE TABLE IF NOT EXISTS students (
   student_name VARCHAR(160) NOT NULL,
   father_name VARCHAR(160) NULL,
   mother_name VARCHAR(160) NULL,
+  date_of_birth DATE NULL,
   class_id INT UNSIGNED NULL,
   class_label VARCHAR(40) NULL,
   section VARCHAR(20) NULL,
   roll_no VARCHAR(40) NOT NULL,
+  registration_no VARCHAR(40) NULL,
   session VARCHAR(20) NOT NULL,
   status ENUM('ACTIVE', 'INACTIVE') NOT NULL DEFAULT 'ACTIVE',
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -407,6 +409,7 @@ CREATE TABLE IF NOT EXISTS students (
   UNIQUE KEY uq_student_roll_session (roll_no, session),
   KEY idx_students_name (student_name),
   KEY idx_students_class (class_id),
+  KEY idx_students_registration_no (registration_no),
   CONSTRAINT fk_students_class
     FOREIGN KEY (class_id) REFERENCES classes (id)
     ON DELETE SET NULL ON UPDATE CASCADE
@@ -417,6 +420,9 @@ CREATE TABLE IF NOT EXISTS results (
   student_id INT UNSIGNED NOT NULL,
   session VARCHAR(20) NOT NULL,
   overall_grade VARCHAR(10) NULL,
+  max_marks INT UNSIGNED NULL,
+  obtain_marks INT UNSIGNED NULL,
+  percentage DECIMAL(5,2) NULL,
   result_status ENUM('PASS', 'FAIL') NOT NULL DEFAULT 'PASS',
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -430,12 +436,14 @@ CREATE TABLE IF NOT EXISTS results (
 CREATE TABLE IF NOT EXISTS result_subjects (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT,
   result_id INT UNSIGNED NOT NULL,
+  exam_type ENUM('MONTHLY','HALF_YEARLY','ANNUAL') NOT NULL DEFAULT 'ANNUAL',
   subject VARCHAR(120) NOT NULL,
   max_marks INT NOT NULL DEFAULT 100,
-  obtain_marks INT NOT NULL DEFAULT 0,
+  obtain_marks INT NULL DEFAULT NULL,
   grade VARCHAR(10) NULL,
   PRIMARY KEY (id),
   KEY idx_result_subjects_result (result_id),
+  KEY idx_result_subjects_exam (result_id, exam_type),
   CONSTRAINT fk_result_subjects_result
     FOREIGN KEY (result_id) REFERENCES results (id)
     ON DELETE CASCADE ON UPDATE CASCADE

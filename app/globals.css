@@ -1139,3 +1139,261 @@ body {
 .animate-gallerySlider {
   animation: gallerySlider 30s linear infinite;
 }
+
+.result-report {
+  width: min(100%, 780px);
+  margin: 0 auto;
+  border: 1px solid #9ca3af;
+  padding: 20px;
+  background: #fff;
+  color: #1f2937;
+  font-family: Georgia, "Times New Roman", serif;
+}
+
+.result-report__download {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin: 0 auto 16px;
+}
+
+.result-report__download p {
+  color: #475569;
+  font-size: 13px;
+}
+
+.result-report__header {
+  border-bottom: 4px solid #e4d44a;
+  padding: 12px 8px 8px;
+  background: #b60f17;
+  color: #fff;
+  text-align: center;
+}
+
+.result-report__header h1 {
+  font-size: clamp(20px, 3vw, 32px);
+  line-height: 1.15;
+}
+
+.result-report__header p {
+  margin-top: 4px;
+  font-size: 16px;
+}
+
+.result-report__title {
+  margin: 10px 0 16px;
+  text-align: center;
+}
+
+.result-report__title h2 {
+  font-size: 21px;
+}
+
+.result-report__title p {
+  margin-top: 2px;
+  font-size: 14px;
+}
+
+.result-report__student-details {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 100px;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.result-report__student-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px 14px;
+}
+
+.result-report__summary-field {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 5px;
+  border-bottom: 1px solid #9ca3af;
+  padding: 4px 2px;
+  font-size: 11px;
+}
+
+.result-report__summary-field span {
+  flex: 0 0 auto;
+}
+
+.result-report__summary-field strong {
+  overflow: hidden;
+  font-weight: 600;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.result-report__photo {
+  display: grid;
+  min-height: 112px;
+  place-items: center;
+  border: 1px solid #9ca3af;
+  color: #475569;
+  font-size: 12px;
+}
+
+.result-report__tables {
+  display: grid;
+  gap: 12px;
+}
+
+.result-report__table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 10px;
+}
+
+.result-report__table .result-report__subject-column {
+  width: 25%;
+}
+
+.result-report__table th,
+.result-report__table td {
+  border: 1px solid #6b7280;
+  padding: 5px 3px;
+  text-align: center;
+}
+
+.result-report__table .result-report__exam-headings {
+  background: #b60f17;
+  color: #fff;
+}
+
+.result-report__table .result-report__marks-headings {
+  background: #fff8cc;
+}
+
+.result-report__table .result-report__subject-name {
+  text-align: left;
+}
+
+.result-report__table tfoot {
+  background: #fff8cc;
+  font-weight: 700;
+}
+
+.result-report__summary {
+  margin-top: 14px;
+  border: 1px solid #6b7280;
+}
+
+.result-report__summary h3 {
+  padding: 6px 9px;
+  background: #b60f17;
+  color: #fff;
+  font-size: 15px;
+}
+
+.result-report__summary-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.result-report__summary-grid .result-report__summary-field {
+  min-height: 30px;
+  border-right: 1px solid #9ca3af;
+  border-bottom: 1px solid #9ca3af;
+  padding: 6px 8px;
+}
+
+.result-report__signatures {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+  margin-top: 34px;
+  text-align: center;
+  font-size: 11px;
+}
+
+.result-report__signatures div {
+  border-top: 1px solid #6b7280;
+  padding-top: 6px;
+}
+
+@media print {
+  body:has(.result-report) .site-shell > *:not(:has(.result-report)) {
+    display: none !important;
+  }
+
+  body:has(.result-report) .result-search-wrap,
+  body:has(.result-report) .result-report__download {
+    display: none !important;
+  }
+
+  body:has(.result-report) .site-shell {
+    display: block !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+  }
+
+  body:has(.result-report) .route-transition {
+    min-height: 0 !important;
+    animation: none !important;
+    transform: none !important;
+  }
+
+  body:has(.result-report) .result-page {
+    display: block !important;
+    min-height: 0 !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  body:has(.result-report) .result-page > div {
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  body:has(.result-report) .result-card-wrap {
+    margin: 0 !important;
+  }
+
+  body:has(.result-report) .result-report {
+    position: static !important;
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 5mm !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  .result-report__header,
+  .result-report__table .result-report__exam-headings,
+  .result-report__table .result-report__marks-headings,
+  .result-report__table tfoot,
+  .result-report__summary h3 {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  .result-report__table {
+    font-size: 8.5px;
+  }
+
+  .result-report__table th,
+  .result-report__table td {
+    padding: 4px 2px;
+  }
+
+  .result-report__student-details,
+  .result-report__tables,
+  .result-report__summary,
+  .result-report__signatures {
+    break-inside: avoid;
+  }
+}

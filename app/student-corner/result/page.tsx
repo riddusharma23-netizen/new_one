@@ -3,33 +3,23 @@
 import { useState } from "react";
 import ResultSearch from "@/app/student-corner/result/ResultSearch";
 import ResultCard from "@/app/student-corner/result/ResultCard";
-
-type Result = {
-  studentName: string;
-  fatherName: string;
-  motherName: string;
-  class: string;
-  rollNo: string;
-  session: string;
-  subjects: Array<{ subject: string; max: number; obtain: number; grade: string }>;
-};
+import type { ResultData } from "./types";
 
 export default function ResultPage() {
-
-  const [result, setResult] = useState<Result | null>(null);
+  const [result, setResult] = useState<ResultData | null>(null);
 
   return (
-    <main className="min-h-screen bg-[#f4f8fc] py-20">
+    <main className="result-page min-h-screen bg-[#f4f8fc] py-20">
 
       <div className="max-w-6xl mx-auto px-5">
 
-        <ResultSearch
-          onResult={setResult}
-        />
+        <div className="result-search-wrap">
+          <ResultSearch onResult={setResult} />
+        </div>
 
         {result && (
-          <div className="mt-10">
-            <ResultCard data={result}/>
+          <div className="result-card-wrap mt-10">
+            <ResultCard data={result} />
           </div>
         )}
 

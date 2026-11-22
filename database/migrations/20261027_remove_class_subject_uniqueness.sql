@@ -1,4 +1,4 @@
-ALTER TABLE classes
+ ALTER TABLE classes
   DROP INDEX uq_class_section_year;
 
 ALTER TABLE subjects

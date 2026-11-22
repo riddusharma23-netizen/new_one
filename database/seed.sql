@@ -263,20 +263,59 @@
       JSON_OBJECT('shortTitle','Biology Laboratory','icon','Microscope'), 'ACTIVE', 3);
 
   -- ---------------------------------------------------------------------
-  -- Sample student result (Class 10-A => class_id 9)
+  -- Sample student results for the public result lookup.
   -- ---------------------------------------------------------------------
-  INSERT INTO students (student_name, father_name, mother_name, class_id, class_label, section, roll_no, session, status) VALUES
-    ('Aarav Sharma', 'Rakesh Sharma', 'Sunita Sharma', 9, '10', 'A', '1001', '2025-26', 'ACTIVE');
+  INSERT INTO students
+    (student_name, father_name, mother_name, date_of_birth, class_id, class_label,
+     section, roll_no, registration_no, session, status)
+  VALUES
+    ('Aarav Sharma', 'Rakesh Sharma', 'Sunita Sharma', NULL, 9, '10', 'A', '1001', NULL, '2025-26', 'ACTIVE'),
+    ('Demo Student', 'Demo Father', 'Demo Mother', '2013-01-15', NULL, '6', NULL, 'DUMMY-601', 'DUMMY-REG-601', '2024-25', 'ACTIVE');
 
-  INSERT INTO results (student_id, session, overall_grade, result_status) VALUES
-    (1, '2025-26', 'A+', 'PASS');
+  INSERT INTO results
+    (student_id, session, overall_grade, max_marks, obtain_marks, percentage, result_status)
+  VALUES
+    (1, '2025-26', 'A+', 500, 443, 88.60, 'PASS'),
+    (2, '2024-25', NULL, 1500, 1244, 82.93, 'PASS');
 
-  INSERT INTO result_subjects (result_id, subject, max_marks, obtain_marks, grade) VALUES
-    (1, 'English',        100, 90, 'A+'),
-    (1, 'Hindi',          100, 82, 'A'),
-    (1, 'Mathematics',    100, 98, 'A+'),
-    (1, 'Science',        100, 88, 'A'),
-    (1, 'Social Science', 100, 85, 'A');
+  INSERT INTO result_subjects
+    (result_id, exam_type, subject, max_marks, obtain_marks, grade)
+  VALUES
+    (1, 'ANNUAL', 'English',        100, 90, 'A+'),
+    (1, 'ANNUAL', 'Hindi',          100, 82, 'A'),
+    (1, 'ANNUAL', 'Mathematics',    100, 98, 'A+'),
+    (1, 'ANNUAL', 'Science',        100, 88, 'A'),
+    (1, 'ANNUAL', 'Social Science', 100, 85, 'A'),
+    (2, 'MONTHLY', 'हिंदी', 20, 18, NULL),
+    (2, 'MONTHLY', 'गणित', 20, 16, NULL),
+    (2, 'MONTHLY', 'संस्कृत', 20, 18, NULL),
+    (2, 'MONTHLY', 'अंग्रेजी', 20, 15, NULL),
+    (2, 'MONTHLY', 'विज्ञान', 20, 12, NULL),
+    (2, 'MONTHLY', 'सामजिक विज्ञान', 20, 19, NULL),
+    (2, 'MONTHLY', 'कंप्यूटर', 20, 19, NULL),
+    (2, 'MONTHLY', 'सामान्य ज्ञान', 20, 17, NULL),
+    (2, 'MONTHLY', 'खेल एवं शा.शिक्षा', 20, 18, NULL),
+    (2, 'MONTHLY', 'कला', 20, 18, NULL),
+    (2, 'HALF_YEARLY', 'हिंदी', 100, 70, NULL),
+    (2, 'HALF_YEARLY', 'गणित', 100, 80, NULL),
+    (2, 'HALF_YEARLY', 'संस्कृत', 50, 40, NULL),
+    (2, 'HALF_YEARLY', 'अंग्रेजी', 50, 38, NULL),
+    (2, 'HALF_YEARLY', 'विज्ञान', 50, 42, NULL),
+    (2, 'HALF_YEARLY', 'सामजिक विज्ञान', 100, 82, NULL),
+    (2, 'HALF_YEARLY', 'कंप्यूटर', 50, 40, NULL),
+    (2, 'HALF_YEARLY', 'सामान्य ज्ञान', 50, 42, NULL),
+    (2, 'HALF_YEARLY', 'खेल एवं शा.शिक्षा', 50, 45, NULL),
+    (2, 'HALF_YEARLY', 'कला', 50, 43, NULL),
+    (2, 'ANNUAL', 'हिंदी', 100, 75, NULL),
+    (2, 'ANNUAL', 'गणित', 100, 85, NULL),
+    (2, 'ANNUAL', 'संस्कृत', 50, 42, NULL),
+    (2, 'ANNUAL', 'अंग्रेजी', 50, 40, NULL),
+    (2, 'ANNUAL', 'विज्ञान', 50, 45, NULL),
+    (2, 'ANNUAL', 'सामजिक विज्ञान', 100, 80, NULL),
+    (2, 'ANNUAL', 'कंप्यूटर', 50, 44, NULL),
+    (2, 'ANNUAL', 'सामान्य ज्ञान', 50, 46, NULL),
+    (2, 'ANNUAL', 'खेल एवं शा.शिक्षा', 50, 48, NULL),
+    (2, 'ANNUAL', 'कला', 50, 47, NULL);
 
   INSERT INTO activity_logs (admin_id, action, entity, entity_id, message) VALUES
     (1, 'SEED', 'system', NULL, 'Development database seeded');

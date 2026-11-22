@@ -1,169 +1,215 @@
-interface ResultSubject {
-  subject: string;
-  max: number;
-  obtain: number;
-  grade: string;
+"use client";
+
+import { Download } from "lucide-react";
+import type { ExamSummary, ResultData, ResultSubject, SubjectMarks } from "./types";
+
+const SUBJECT_LABELS: Record<string, string> = {
+  हिंदी: "Hindi (Language)",
+  गणित: "Mathematics",
+  संस्कृत: "Sanskrit",
+  अंग्रेजी: "English",
+  विज्ञान: "Science",
+  "सामजिक विज्ञान": "Social Studies",
+  कंप्यूटर: "Computer",
+  "सामान्य ज्ञान": "General Knowledge",
+  "खेल एवं शा.शिक्षा": "Sports & Physical Exercise",
+  कला: "Art",
+};
+
+function academicYear(session: string) {
+  const [start] = session.split("-");
+  const nextYear = Number(start) + 1;
+  return Number.isNaN(nextYear) ? session : `${start} - ${nextYear}`;
 }
 
-interface ResultData {
-  studentName: string;
-  fatherName: string;
-  motherName: string;
-  rollNo: string;
-  class: string;
-  session: string;
+function dateInWords(value: string | null) {
+  if (!value) return "";
+  const date = new Date(`${value}T00:00:00Z`);
+  if (Number.isNaN(date.getTime())) return "";
+  return new Intl.DateTimeFormat("en-GB", {
+    day: "2-digit",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(date);
+}
+
+function dateInFigures(value: string | null) {
+  if (!value) return "";
+  const [year, month, day] = value.slice(0, 10).split("-");
+  return year && month && day ? `${day}/${month}/${year}` : "";
+}
+
+function MarkCells({ marks }: { marks: SubjectMarks | ExamSummary }) {
+  return (
+    <>
+      <td>{marks.max ?? ""}</td>
+      <td>{marks.obtain ?? ""}</td>
+    </>
+  );
+}
+
+function SubjectsTable({
+  subjects,
+  data,
+  showGrandTotal = false,
+}: {
   subjects: ResultSubject[];
+  data: ResultData;
+  showGrandTotal?: boolean;
+}) {
+  return (
+    <table className="result-report__table">
+      <colgroup>
+        <col className="result-report__subject-column" />
+        {Array.from({ length: 8 }, (_, index) => (
+          <col key={index} />
+        ))}
+      </colgroup>
+      <thead>
+        <tr className="result-report__exam-headings">
+          <th rowSpan={2}>Subject</th>
+          <th colSpan={2}>Two-Monthly Exam</th>
+          <th colSpan={2}>Half-Yearly Exam</th>
+          <th colSpan={2}>Annual Exam</th>
+          <th colSpan={2}>Total</th>
+        </tr>
+        <tr className="result-report__marks-headings">
+          <th>Max.</th>
+          <th>Marks</th>
+          <th>Max.</th>
+          <th>Marks</th>
+          <th>Max.</th>
+          <th>Marks</th>
+          <th>Max.</th>
+          <th>Marks</th>
+        </tr>
+      </thead>
+      <tbody>
+        {subjects.map((subject, index) => (
+          <tr key={`${subject.subject}-${index}`}>
+            <td className="result-report__subject-name">
+              {SUBJECT_LABELS[subject.subject] ?? subject.subject}
+            </td>
+            <MarkCells marks={subject.monthly} />
+            <MarkCells marks={subject.halfYearly} />
+            <MarkCells marks={subject.annual} />
+            <MarkCells marks={subject.total} />
+          </tr>
+        ))}
+      </tbody>
+      {showGrandTotal && (
+        <tfoot>
+          <tr>
+            <th className="result-report__subject-name">Grand Total</th>
+            <MarkCells marks={data.exams.MONTHLY} />
+            <MarkCells marks={data.exams.HALF_YEARLY} />
+            <MarkCells marks={data.exams.ANNUAL} />
+            <MarkCells marks={data.total} />
+          </tr>
+        </tfoot>
+      )}
+    </table>
+  );
+}
+
+function SummaryField({ label, value = "" }: { label: string; value?: string }) {
+  return (
+    <div className="result-report__summary-field">
+      <span>{label}</span>
+      <strong>{value}</strong>
+    </div>
+  );
 }
 
 export default function ResultCard({ data }: { data: ResultData }) {
+  function downloadResult() {
+    const originalTitle = document.title;
+    const safeName = data.studentName.trim().replace(/[^a-z0-9]+/gi, "-");
+    const printStyles = document.createElement("style");
+    printStyles.media = "print";
+    printStyles.textContent = "@page { size: A4 portrait; margin: 7mm; }";
+    document.head.appendChild(printStyles);
+    document.title = `${safeName}-${data.session}-result`;
+    window.addEventListener(
+      "afterprint",
+      () => {
+        document.title = originalTitle;
+        printStyles.remove();
+      },
+      { once: true }
+    );
+    window.print();
+  }
+
   return (
-  <div
-  className="
-    bg-white
-    rounded-3xl
-    border-2
-    border-orange-300
-    shadow-[0_18px_45px_rgba(249,115,22,0.18)]
-    overflow-hidden
-  "
->
-  {/* Top Header */}
-  <div className="bg-gradient-to-r from-orange-50 via-white to-blue-50 px-5 py-6 sm:px-8 lg:px-10">
-    <div className="flex flex-col gap-6 md:flex-row md:items-start md:justify-between">
-      <div>
-        <p className="mb-2 text-sm font-semibold uppercase tracking-[0.18em] text-orange-500">
-          Student Result
-        </p>
+    <div className="result-print-area">
+      <div className="result-report__download no-print">
+        <button
+          type="button"
+          onClick={downloadResult}
+          className="inline-flex items-center gap-2 rounded-full bg-[#B60F17] px-5 py-3 font-semibold text-white shadow-md transition hover:bg-[#920b12] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF6A00] focus-visible:ring-offset-2"
+        >
+          <Download size={18} />
+          Download Result PDF
+        </button>
+        <p>Choose “Save as PDF” in the print dialog.</p>
+      </div>
 
-        <h2 className="text-2xl font-bold text-[#072F60] sm:text-3xl lg:text-4xl">
-          {data.studentName}
-        </h2>
+      <article className="result-report">
+        <header className="result-report__header">
+          <h1>Smt. Champi Devi Inter College</h1>
+          <p>Jamo, Aligarh</p>
+        </header>
 
-        <div className="mt-5 grid grid-cols-1 gap-x-10 gap-y-3 text-sm text-slate-700 sm:grid-cols-2 sm:text-base">
-          <p>
-            <span className="font-semibold text-[#072F60]">Father:</span>{" "}
-            {data.fatherName}
-          </p>
-
-          <p>
-            <span className="font-semibold text-[#072F60]">Mother:</span>{" "}
-            {data.motherName}
-          </p>
-
-          <p>
-            <span className="font-semibold text-[#072F60]">Roll No:</span>{" "}
-            {data.rollNo}
-          </p>
-
-          <p>
-            <span className="font-semibold text-[#072F60]">Class:</span>{" "}
-            {data.class}
-          </p>
-
-          <p>
-            <span className="font-semibold text-[#072F60]">Session:</span>{" "}
-            {data.session}
-          </p>
+        <div className="result-report__title">
+          <h2>School Result Card</h2>
+          <p>Academic year {academicYear(data.session)}</p>
         </div>
-      </div>
 
-      {/* Result Badge */}
-      <div
-        className="
-          inline-flex
-          w-fit
-          items-center
-          justify-center
-          rounded-2xl
-          border
-          border-green-200
-          bg-green-50
-          px-6
-          py-3
-          shadow-sm
-        "
-      >
-        <span className="mr-2 h-2.5 w-2.5 rounded-full bg-green-500" />
-        <span className="text-lg font-bold tracking-wide text-green-700 sm:text-xl">
-          PASS
-        </span>
-      </div>
+        <section className="result-report__student-details">
+          <div className="result-report__student-fields">
+            <SummaryField label="Student’s name" value={data.studentName} />
+            <SummaryField label="Father’s name (Mr.)" value={data.fatherName} />
+            <SummaryField label="Mother’s name (Mrs.)" value={data.motherName} />
+            <SummaryField label="Class" value={data.class} />
+            <SummaryField label="Student register no." value={data.registrationNo} />
+            <SummaryField label="Roll no." value={data.rollNo} />
+            <SummaryField label="Date of birth (in words)" value={dateInWords(data.dateOfBirth)} />
+            <SummaryField label="Date of birth (in figures)" value={dateInFigures(data.dateOfBirth)} />
+          </div>
+          <div className="result-report__photo" aria-label="Student photo placeholder">
+            Student Photo
+          </div>
+        </section>
+
+        <section className="result-report__tables" aria-label="Subject marks">
+          <SubjectsTable subjects={data.subjects.slice(0, 6)} data={data} />
+          <SubjectsTable subjects={data.subjects.slice(6)} data={data} showGrandTotal />
+        </section>
+
+        <section className="result-report__summary">
+          <h3>Result Summary</h3>
+          <div className="result-report__summary-grid">
+            <SummaryField label="Pass / Fail" value={data.total.status} />
+            <SummaryField
+              label="Percentage"
+              value={data.total.percentage === null ? "" : `${data.total.percentage}%`}
+            />
+            <SummaryField label="Division (I / II / III)" />
+            <SummaryField label="Grace marks" />
+            <SummaryField label="Class rank" />
+            <SummaryField label="Special distinction" />
+            <SummaryField label="Conduct" />
+          </div>
+        </section>
+
+        <footer className="result-report__signatures">
+          <div>Class Teacher’s Signature</div>
+          <div>Examiner’s Signature</div>
+          <div>Principal’s Signature</div>
+        </footer>
+      </article>
     </div>
-  </div>
-
-  {/* Table Section */}
-  <div className="p-4 sm:p-6 lg:p-10">
-    <div className="overflow-x-auto rounded-2xl border border-slate-200 shadow-sm">
-      <table className="min-w-[650px] w-full border-collapse">
-        <thead>
-          <tr className="bg-[#C53213] text-white">
-            <th className="px-4 py-4 text-left text-sm font-semibold sm:px-6">
-              Subject
-            </th>
-
-            <th className="px-4 py-4 text-center text-sm font-semibold sm:px-6">
-              Max Marks
-            </th>
-
-            <th className="px-4 py-4 text-center text-sm font-semibold sm:px-6">
-              Obtained
-            </th>
-
-            <th className="px-4 py-4 text-center text-sm font-semibold sm:px-6">
-              Grade
-            </th>
-          </tr>
-        </thead>
-
-        <tbody>
-          {data.subjects.map((item, index) => (
-            <tr
-              key={`${item.subject}-${index}`}
-              className="
-                border-b
-                border-slate-100
-                transition-colors
-                duration-200
-                last:border-b-0
-                hover:bg-orange-50/60
-              "
-            >
-              <td className="px-4 py-4 text-left font-semibold text-slate-800 sm:px-6">
-                {item.subject}
-              </td>
-
-              <td className="px-4 py-4 text-center text-slate-600 sm:px-6">
-                {item.max}
-              </td>
-
-              <td className="px-4 py-4 text-center font-semibold text-[#072F60] sm:px-6">
-                {item.obtain}
-              </td>
-
-              <td className="px-4 py-4 text-center sm:px-6">
-                <span
-                  className="
-                    inline-flex
-                    min-w-12
-                    justify-center
-                    rounded-full
-                    bg-orange-100
-                    px-3
-                    py-1
-                    text-sm
-                    font-bold
-                    text-orange-700
-                  "
-                >
-                  {item.grade}
-                </span>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  </div>
-</div>
   );
 }

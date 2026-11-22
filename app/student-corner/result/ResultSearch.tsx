@@ -11,8 +11,8 @@ import {
   Search,
   Sparkles,
 } from "lucide-react";
+import type { ResultData } from "./types";
 
-// ------------------- Types -------------------
 interface ResultForm {
   studentName: string;
   rollNo: string;
@@ -20,30 +20,12 @@ interface ResultForm {
   session: string;
 }
 
-interface ResultSubject {
-  subject: string;
-  max: number;
-  obtain: number;
-  grade: string;
-}
-
-interface ResultData {
-  studentName: string;
-  fatherName: string;
-  motherName: string;
-  class: string;
-  section: string;
-  rollNo: string;
-  session: string;
-  subjects: ResultSubject[];
-}
-
 interface ResultSearchProps {
-  onResult: (data: ResultData) => void;
+  onResult: (data: ResultData | null) => void;
 }
 
 const CLASS_OPTIONS = ["6", "7", "8", "9", "10", "11", "12"];
-const SESSION_OPTIONS = ["2025-26", "2024-25", "2023-24"];
+const SESSION_OPTIONS = ["2024-25", "2025-26", "2023-24"];
 
 // ------------------- Reusable brand dropdown (no native blue) -------------------
 function Dropdown({
@@ -140,14 +122,15 @@ export default function ResultSearch({ onResult }: ResultSearchProps) {
     studentName: "",
     rollNo: "",
     studentClass: "",
-    session: "2025-26",
+    session: "2024-25",
   });
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
 
   const update = (field: keyof ResultForm, value: string) =>
     setForm((f) => ({ ...f, [field]: value }));
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
 
@@ -164,23 +147,33 @@ export default function ResultSearch({ onResult }: ResultSearchProps) {
       return;
     }
 
-    // TODO: replace demo payload with a real lookup once the backend endpoint is wired up
-    const demoData = {
-      studentName: form.studentName,
-      fatherName: "Rakesh Sharma",
-      motherName: "Sunita Sharma",
-      class: form.studentClass,
-      section: "A",
-      rollNo: form.rollNo,
-      session: form.session,
-      subjects: [
-        { subject: "English", max: 100, obtain: 90, grade: "A+" },
-        { subject: "Hindi", max: 100, obtain: 82, grade: "A" },
-        { subject: "Math", max: 100, obtain: 98, grade: "A+" },
-      ],
-    };
+    onResult(null);
+    setLoading(true);
+    try {
+      const params = new URLSearchParams({
+        studentName: form.studentName.trim(),
+        rollNo: form.rollNo.trim(),
+        class: form.studentClass,
+        session: form.session,
+      });
+      const response = await fetch(`/api/results?${params.toString()}`);
+      const payload: {
+        success?: boolean;
+        message?: string;
+        data?: ResultData;
+      } = await response.json();
 
-    onResult(demoData);
+      if (!response.ok || !payload.success || !payload.data) {
+        setError(payload.message || "Unable to find this student's result.");
+        return;
+      }
+
+      onResult(payload.data);
+    } catch {
+      setError("Could not contact the result service. Please try again.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -245,10 +238,11 @@ export default function ResultSearch({ onResult }: ResultSearchProps) {
 
         <button
           type="submit"
+          disabled={loading}
           className="group w-full sm:w-auto inline-flex items-center justify-center gap-2 h-14 px-10 rounded-full bg-gradient-to-r from-[#B60F17] via-[#D94B00] to-[#FF6A00] text-white font-bold shadow-lg shadow-[#B60F17]/30 hover:shadow-xl hover:shadow-[#B60F17]/40 hover:-translate-y-0.5 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF6A00] focus-visible:ring-offset-2"
         >
           <Search size={18} className="group-hover:scale-110 transition" />
-          View Result
+          {loading ? "Searching..." : "View Result"}
         </button>
       </form>
     </div>
