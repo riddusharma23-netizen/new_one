@@ -13,6 +13,7 @@ import {
   Menu,
   School,
   Settings2,
+  ClipboardCheck,
   HeartPulse,
   Users,
   X,
@@ -28,6 +29,7 @@ const navigation = [
   { label: "Schedules", href: "/admin/schedules", icon: CalendarDays },
   { label: "Classes", href: "/admin/classes", icon: BookOpen },
   { label: "Subjects", href: "/admin/subjects", icon: Settings2 },
+  { label: "Results", href: "/admin/results", icon: ClipboardCheck },
 ];
 
 export default function AdminChrome({ children }: { children: React.ReactNode }) {

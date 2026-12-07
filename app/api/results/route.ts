@@ -66,10 +66,10 @@ export async function GET(request: Request) {
        INNER JOIN results r
          ON r.student_id = s.id AND r.session = s.session
        INNER JOIN result_subjects rs ON rs.result_id = r.id
-       WHERE s.roll_no = ?
-         AND s.class_label = ?
-         AND s.session = ?
-         AND LOWER(TRIM(s.student_name)) = LOWER(TRIM(?))
+       WHERE s.normalized_roll_no = LOWER(TRIM(?))
+         AND s.normalized_class_label = LOWER(TRIM(?))
+         AND s.normalized_session = LOWER(TRIM(?))
+         AND s.normalized_name = LOWER(TRIM(?))
        ORDER BY FIELD(rs.exam_type, 'MONTHLY', 'HALF_YEARLY', 'ANNUAL'), rs.id`,
       [rollNo, studentClass, session, studentName]
     );

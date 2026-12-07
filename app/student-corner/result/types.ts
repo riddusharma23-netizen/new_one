@@ -3,6 +3,7 @@ export type ExamType = "MONTHLY" | "HALF_YEARLY" | "ANNUAL";
 export interface SubjectMarks {
   max: number | null;
   obtain: number | null;
+  isAbsent?: boolean;
 }
 
 export interface ResultSubject {
@@ -19,6 +20,7 @@ export interface ExamSummary {
 }
 
 export interface ResultData {
+  schoolName?: string;
   studentName: string;
   fatherName: string;
   motherName: string;
@@ -34,5 +36,7 @@ export interface ResultData {
     obtain: number | null;
     percentage: number | null;
     status: "PASS" | "FAIL";
+    division?: string | null;
+    rank?: number | null;
   };
 }

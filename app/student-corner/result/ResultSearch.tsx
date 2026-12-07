@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   GraduationCap,
   User,
@@ -20,12 +20,14 @@ interface ResultForm {
   session: string;
 }
 
+interface BatchOption {
+  session: string;
+  class_no: number;
+}
+
 interface ResultSearchProps {
   onResult: (data: ResultData | null) => void;
 }
-
-const CLASS_OPTIONS = ["6", "7", "8", "9", "10", "11", "12"];
-const SESSION_OPTIONS = ["2024-25", "2025-26", "2023-24"];
 
 // ------------------- Reusable brand dropdown (no native blue) -------------------
 function Dropdown({
@@ -34,6 +36,7 @@ function Dropdown({
   value,
   options,
   placeholder,
+  disabled = false,
   onChange,
 }: {
   label: string;
@@ -41,6 +44,7 @@ function Dropdown({
   value: string;
   options: string[];
   placeholder: string;
+  disabled?: boolean;
   onChange: (v: string) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -53,8 +57,9 @@ function Dropdown({
       <div className="relative">
         <button
           type="button"
+          disabled={disabled}
           onClick={() => setOpen((o) => !o)}
-          className="w-full flex items-center justify-between h-14 px-4 rounded-xl border-2 border-gray-200 bg-[#FFFCF7] text-gray-800 font-medium focus:border-[#B60F17] outline-none transition focus-visible:ring-2 focus-visible:ring-[#FF6A00]"
+          className="w-full flex items-center justify-between h-14 px-4 rounded-xl border-2 border-gray-200 bg-[#FFFCF7] text-gray-800 font-medium focus:border-[#B60F17] outline-none transition focus-visible:ring-2 focus-visible:ring-[#FF6A00] disabled:opacity-60"
         >
           <span className={value ? "" : "text-gray-400"}>{value || placeholder}</span>
           <ChevronDown
@@ -63,7 +68,7 @@ function Dropdown({
           />
         </button>
 
-        {open && (
+        {open && options.length > 0 && (
           <>
             <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
             <div className="absolute z-20 mt-2 w-full max-h-56 overflow-y-auto bg-white rounded-2xl shadow-xl border border-[#B60F17]/10 p-2 grid grid-cols-3 gap-1.5">
@@ -118,17 +123,70 @@ function ResultCardBanner() {
 
 // ------------------- Main Component -------------------
 export default function ResultSearch({ onResult }: ResultSearchProps) {
+  const [batches, setBatches] = useState<BatchOption[]>([]);
+  const [sessions, setSessions] = useState<string[]>([]);
+  const [allClasses, setAllClasses] = useState<string[]>([]);
   const [form, setForm] = useState<ResultForm>({
     studentName: "",
     rollNo: "",
     studentClass: "",
-    session: "2024-25",
+    session: "",
   });
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [optionsLoaded, setOptionsLoaded] = useState(false);
 
-  const update = (field: keyof ResultForm, value: string) =>
-    setForm((f) => ({ ...f, [field]: value }));
+  useEffect(() => {
+    void fetch("/api/results/options", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((payload) => {
+        const data = (payload.data ?? {}) as {
+          sessions?: string[];
+          classes?: number[];
+          batches?: BatchOption[];
+        };
+        const nextSessions = data.sessions ?? [];
+        const nextClasses = (data.classes ?? []).map(String);
+        setSessions(nextSessions);
+        setAllClasses(nextClasses);
+        setBatches(data.batches ?? []);
+        setForm((current) => ({
+          ...current,
+          session: current.session || nextSessions[0] || "",
+        }));
+      })
+      .catch(() => {
+        setError("Unable to load published sessions and classes.");
+      })
+      .finally(() => setOptionsLoaded(true));
+  }, []);
+
+  const classOptions = useMemo(() => {
+    if (batches.length > 0 && form.session) {
+      return batches
+        .filter((b) => b.session === form.session)
+        .map((b) => String(b.class_no));
+    }
+    return allClasses;
+  }, [allClasses, batches, form.session]);
+
+  const update = (field: keyof ResultForm, value: string) => {
+    setForm((f) => {
+      if (field === "session") {
+        const availableForSession = batches
+          .filter((b) => b.session === value)
+          .map((b) => String(b.class_no));
+        const keepClass =
+          availableForSession.length === 0 || availableForSession.includes(f.studentClass);
+        return {
+          ...f,
+          session: value,
+          studentClass: keepClass ? f.studentClass : "",
+        };
+      }
+      return { ...f, [field]: value };
+    });
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -146,25 +204,35 @@ export default function ResultSearch({ onResult }: ResultSearchProps) {
       setError("Please select a class.");
       return;
     }
+    if (!form.session) {
+      setError("Please select a session.");
+      return;
+    }
 
     onResult(null);
     setLoading(true);
     try {
-      const params = new URLSearchParams({
-        studentName: form.studentName.trim(),
-        rollNo: form.rollNo.trim(),
-        class: form.studentClass,
-        session: form.session,
+      const response = await fetch("/api/results/check", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          studentName: form.studentName.trim(),
+          rollNo: form.rollNo.trim(),
+          class: form.studentClass,
+          session: form.session,
+        }),
       });
-      const response = await fetch(`/api/results?${params.toString()}`);
-      const payload: {
+      const payload = (await response.json()) as {
         success?: boolean;
         message?: string;
         data?: ResultData;
-      } = await response.json();
+      };
 
       if (!response.ok || !payload.success || !payload.data) {
-        setError(payload.message || "Unable to find this student's result.");
+        setError(
+          payload.message ||
+            "No result found. Please check the name, roll number, class and session."
+        );
         return;
       }
 
@@ -176,14 +244,22 @@ export default function ResultSearch({ onResult }: ResultSearchProps) {
     }
   };
 
+  const noPublishedResults = optionsLoaded && sessions.length === 0;
+
   return (
     <div className="relative max-w-4xl mx-auto rounded-[32px] overflow-hidden shadow-[0_25px_60px_-20px_rgba(182,15,23,0.25)] bg-white">
       <ResultCardBanner />
 
-      <form onSubmit={handleSubmit} className="px-8 sm:px-12 pt-8 pb-10 space-y-6">
+      <form onSubmit={handleSubmit} className="px-6 sm:px-12 pt-8 pb-10 space-y-6">
         <p className="text-gray-500 text-sm sm:text-base -mt-2">
           Enter the student&apos;s details below to view their result.
         </p>
+
+        {noPublishedResults ? (
+          <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm font-medium text-amber-800">
+            Examination results have not been published yet. Please check back later.
+          </div>
+        ) : null}
 
         <div className="grid sm:grid-cols-2 gap-5">
           <div className="space-y-2">
@@ -193,7 +269,7 @@ export default function ResultSearch({ onResult }: ResultSearchProps) {
             <input
               value={form.studentName}
               onChange={(e) => update("studentName", e.target.value)}
-              placeholder="Enter student&apos;s full name"
+              placeholder="Enter student's full name"
               className="w-full h-14 px-4 rounded-xl border-2 border-gray-200 bg-[#FFFCF7] text-gray-800 font-medium placeholder:text-gray-400 focus:border-[#B60F17] outline-none transition focus-visible:ring-2 focus-visible:ring-[#FF6A00]"
             />
           </div>
@@ -216,16 +292,18 @@ export default function ResultSearch({ onResult }: ResultSearchProps) {
             label="Class"
             icon={<Layers size={15} className="text-[#B60F17]" />}
             value={form.studentClass}
-            options={CLASS_OPTIONS}
-            placeholder="Select Class"
+            options={classOptions}
+            placeholder={optionsLoaded ? "Select Class" : "Loading classes..."}
+            disabled={noPublishedResults}
             onChange={(v) => update("studentClass", v)}
           />
           <Dropdown
             label="Session"
             icon={<CalendarDays size={15} className="text-[#B60F17]" />}
             value={form.session}
-            options={SESSION_OPTIONS}
-            placeholder="Select Session"
+            options={sessions}
+            placeholder={optionsLoaded ? "Select Session" : "Loading sessions..."}
+            disabled={noPublishedResults}
             onChange={(v) => update("session", v)}
           />
         </div>
@@ -238,8 +316,8 @@ export default function ResultSearch({ onResult }: ResultSearchProps) {
 
         <button
           type="submit"
-          disabled={loading}
-          className="group w-full sm:w-auto inline-flex items-center justify-center gap-2 h-14 px-10 rounded-full bg-gradient-to-r from-[#B60F17] via-[#D94B00] to-[#FF6A00] text-white font-bold shadow-lg shadow-[#B60F17]/30 hover:shadow-xl hover:shadow-[#B60F17]/40 hover:-translate-y-0.5 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF6A00] focus-visible:ring-offset-2"
+          disabled={loading || noPublishedResults}
+          className="group w-full sm:w-auto inline-flex items-center justify-center gap-2 h-14 px-10 rounded-full bg-gradient-to-r from-[#B60F17] via-[#D94B00] to-[#FF6A00] text-white font-bold shadow-lg shadow-[#B60F17]/30 hover:shadow-xl hover:shadow-[#B60F17]/40 hover:-translate-y-0.5 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF6A00] focus-visible:ring-offset-2 disabled:opacity-60"
         >
           <Search size={18} className="group-hover:scale-110 transition" />
           {loading ? "Searching..." : "View Result"}
@@ -247,4 +325,4 @@ export default function ResultSearch({ onResult }: ResultSearchProps) {
       </form>
     </div>
   );
-} 
+}

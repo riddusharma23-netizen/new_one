@@ -1319,6 +1319,26 @@ body {
   padding-top: 6px;
 }
 
+@media (max-width: 639px) {
+  .result-report {
+    padding: 14px;
+  }
+
+  .result-report__student-details {
+    grid-template-columns: 1fr;
+  }
+
+  .result-report__student-fields,
+  .result-report__summary-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .result-report__photo {
+    width: 100px;
+    justify-self: center;
+  }
+}
+
 @media print {
   body:has(.result-report) .site-shell > *:not(:has(.result-report)) {
     display: none !important;

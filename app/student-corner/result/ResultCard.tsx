@@ -1,6 +1,6 @@
 "use client";
 
-import { Download } from "lucide-react";
+import { Download, RotateCcw } from "lucide-react";
 import type { ExamSummary, ResultData, ResultSubject, SubjectMarks } from "./types";
 
 const SUBJECT_LABELS: Record<string, string> = {
@@ -40,11 +40,18 @@ function dateInFigures(value: string | null) {
   return year && month && day ? `${day}/${month}/${year}` : "";
 }
 
+function formatMarkDisplay(marks: SubjectMarks | ExamSummary) {
+  if ("isAbsent" in marks && marks.isAbsent) return "AB";
+  if (marks.obtain === null || marks.obtain === undefined) return "-";
+  return marks.obtain;
+}
+
 function MarkCells({ marks }: { marks: SubjectMarks | ExamSummary }) {
+  const display = formatMarkDisplay(marks);
   return (
     <>
       <td>{marks.max ?? ""}</td>
-      <td>{marks.obtain ?? ""}</td>
+      <td className={display === "AB" ? "font-bold text-amber-700" : ""}>{display}</td>
     </>
   );
 }
@@ -59,70 +66,98 @@ function SubjectsTable({
   showGrandTotal?: boolean;
 }) {
   return (
-    <table className="result-report__table">
-      <colgroup>
-        <col className="result-report__subject-column" />
-        {Array.from({ length: 8 }, (_, index) => (
-          <col key={index} />
-        ))}
-      </colgroup>
-      <thead>
-        <tr className="result-report__exam-headings">
-          <th rowSpan={2}>Subject</th>
-          <th colSpan={2}>Two-Monthly Exam</th>
-          <th colSpan={2}>Half-Yearly Exam</th>
-          <th colSpan={2}>Annual Exam</th>
-          <th colSpan={2}>Total</th>
-        </tr>
-        <tr className="result-report__marks-headings">
-          <th>Max.</th>
-          <th>Marks</th>
-          <th>Max.</th>
-          <th>Marks</th>
-          <th>Max.</th>
-          <th>Marks</th>
-          <th>Max.</th>
-          <th>Marks</th>
-        </tr>
-      </thead>
-      <tbody>
-        {subjects.map((subject, index) => (
-          <tr key={`${subject.subject}-${index}`}>
-            <td className="result-report__subject-name">
-              {SUBJECT_LABELS[subject.subject] ?? subject.subject}
-            </td>
-            <MarkCells marks={subject.monthly} />
-            <MarkCells marks={subject.halfYearly} />
-            <MarkCells marks={subject.annual} />
-            <MarkCells marks={subject.total} />
+    <div className="overflow-x-auto">
+      <table className="result-report__table min-w-[540px]">
+        <colgroup>
+          <col className="result-report__subject-column" />
+          {Array.from({ length: 8 }, (_, index) => (
+            <col key={index} />
+          ))}
+        </colgroup>
+        <thead>
+          <tr className="result-report__exam-headings">
+            <th rowSpan={2}>Subject</th>
+            <th colSpan={2}>Monthly Exam</th>
+            <th colSpan={2}>Half-Yearly Exam</th>
+            <th colSpan={2}>Annual Exam</th>
+            <th colSpan={2}>Total</th>
           </tr>
-        ))}
-      </tbody>
-      {showGrandTotal && (
-        <tfoot>
-          <tr>
-            <th className="result-report__subject-name">Grand Total</th>
-            <MarkCells marks={data.exams.MONTHLY} />
-            <MarkCells marks={data.exams.HALF_YEARLY} />
-            <MarkCells marks={data.exams.ANNUAL} />
-            <MarkCells marks={data.total} />
+          <tr className="result-report__marks-headings">
+            <th>Max.</th>
+            <th>Marks</th>
+            <th>Max.</th>
+            <th>Marks</th>
+            <th>Max.</th>
+            <th>Marks</th>
+            <th>Max.</th>
+            <th>Marks</th>
           </tr>
-        </tfoot>
-      )}
-    </table>
-  );
-}
-
-function SummaryField({ label, value = "" }: { label: string; value?: string }) {
-  return (
-    <div className="result-report__summary-field">
-      <span>{label}</span>
-      <strong>{value}</strong>
+        </thead>
+        <tbody>
+          {subjects.map((subject, index) => (
+            <tr key={`${subject.subject}-${index}`}>
+              <td className="result-report__subject-name">
+                {SUBJECT_LABELS[subject.subject] ?? subject.subject}
+              </td>
+              <MarkCells marks={subject.monthly} />
+              <MarkCells marks={subject.halfYearly} />
+              <MarkCells marks={subject.annual} />
+              <MarkCells marks={subject.total} />
+            </tr>
+          ))}
+        </tbody>
+        {showGrandTotal && (
+          <tfoot>
+            <tr>
+              <th className="result-report__subject-name">Grand Total</th>
+              <MarkCells marks={data.exams.MONTHLY} />
+              <MarkCells marks={data.exams.HALF_YEARLY} />
+              <MarkCells marks={data.exams.ANNUAL} />
+              <MarkCells marks={data.total} />
+            </tr>
+          </tfoot>
+        )}
+      </table>
     </div>
   );
 }
 
-export default function ResultCard({ data }: { data: ResultData }) {
+function SummaryField({
+  label,
+  value = "",
+  badge,
+}: {
+  label: string;
+  value?: string;
+  badge?: "PASS" | "FAIL";
+}) {
+  return (
+    <div className="result-report__summary-field">
+      <span>{label}</span>
+      {badge ? (
+        <span
+          className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-bold ${
+            badge === "PASS"
+              ? "bg-emerald-100 text-emerald-800"
+              : "bg-red-100 text-red-800"
+          }`}
+        >
+          {value}
+        </span>
+      ) : (
+        <strong>{value}</strong>
+      )}
+    </div>
+  );
+}
+
+export default function ResultCard({
+  data,
+  onReset,
+}: {
+  data: ResultData;
+  onReset?: () => void;
+}) {
   function downloadResult() {
     const originalTitle = document.title;
     const safeName = data.studentName.trim().replace(/[^a-z0-9]+/gi, "-");
@@ -144,39 +179,57 @@ export default function ResultCard({ data }: { data: ResultData }) {
 
   return (
     <div className="result-print-area">
-      <div className="result-report__download no-print">
+      <div className="result-report__download no-print flex-wrap">
         <button
           type="button"
           onClick={downloadResult}
           className="inline-flex items-center gap-2 rounded-full bg-[#B60F17] px-5 py-3 font-semibold text-white shadow-md transition hover:bg-[#920b12] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF6A00] focus-visible:ring-offset-2"
         >
           <Download size={18} />
-          Download Result PDF
+          Print / Download PDF
         </button>
-        <p>Choose “Save as PDF” in the print dialog.</p>
+        {onReset ? (
+          <button
+            type="button"
+            onClick={onReset}
+            className="inline-flex items-center gap-2 rounded-full border border-slate-300 bg-white px-5 py-3 font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50"
+          >
+            <RotateCcw size={16} />
+            Check another result
+          </button>
+        ) : null}
+        <p className="w-full text-center sm:w-auto">
+          Choose “Save as PDF” in the print dialog.
+        </p>
       </div>
 
       <article className="result-report">
         <header className="result-report__header">
-          <h1>Smt. Champi Devi Inter College</h1>
-          <p>Jamo, Aligarh</p>
+          <h1>{data.schoolName || "Smt. Champi Devi Inter College"}</h1>
+          <p>Jamon, Aligarh</p>
         </header>
 
         <div className="result-report__title">
-          <h2>School Result Card</h2>
+          <h2>Examination Result {data.session}</h2>
           <p>Academic year {academicYear(data.session)}</p>
         </div>
 
         <section className="result-report__student-details">
           <div className="result-report__student-fields">
             <SummaryField label="Student’s name" value={data.studentName} />
-            <SummaryField label="Father’s name (Mr.)" value={data.fatherName} />
-            <SummaryField label="Mother’s name (Mrs.)" value={data.motherName} />
+            <SummaryField label="Father’s name (Mr.)" value={data.fatherName || "-"} />
+            <SummaryField label="Mother’s name (Mrs.)" value={data.motherName || "-"} />
             <SummaryField label="Class" value={data.class} />
-            <SummaryField label="Student register no." value={data.registrationNo} />
+            <SummaryField label="Student register no." value={data.registrationNo || "-"} />
             <SummaryField label="Roll no." value={data.rollNo} />
-            <SummaryField label="Date of birth (in words)" value={dateInWords(data.dateOfBirth)} />
-            <SummaryField label="Date of birth (in figures)" value={dateInFigures(data.dateOfBirth)} />
+            <SummaryField
+              label="Date of birth (in words)"
+              value={dateInWords(data.dateOfBirth) || "-"}
+            />
+            <SummaryField
+              label="Date of birth (in figures)"
+              value={dateInFigures(data.dateOfBirth) || "-"}
+            />
           </div>
           <div className="result-report__photo" aria-label="Student photo placeholder">
             Student Photo
@@ -191,16 +244,32 @@ export default function ResultCard({ data }: { data: ResultData }) {
         <section className="result-report__summary">
           <h3>Result Summary</h3>
           <div className="result-report__summary-grid">
-            <SummaryField label="Pass / Fail" value={data.total.status} />
+            <SummaryField
+              label="Grand Total"
+              value={
+                data.total.obtain !== null && data.total.max !== null
+                  ? `${data.total.obtain} / ${data.total.max}`
+                  : "-"
+              }
+            />
             <SummaryField
               label="Percentage"
-              value={data.total.percentage === null ? "" : `${data.total.percentage}%`}
+              value={data.total.percentage === null ? "-" : `${data.total.percentage.toFixed(2)}%`}
             />
-            <SummaryField label="Division (I / II / III)" />
-            <SummaryField label="Grace marks" />
-            <SummaryField label="Class rank" />
-            <SummaryField label="Special distinction" />
-            <SummaryField label="Conduct" />
+            <SummaryField
+              label="Result"
+              value={data.total.status}
+              badge={data.total.status}
+            />
+            <SummaryField
+              label="Division (I / II / III)"
+              value={data.total.division || "-"}
+            />
+            <SummaryField
+              label="Class rank"
+              value={data.total.rank ? `#${data.total.rank}` : "-"}
+            />
+            <SummaryField label="Conduct" value="Good" />
           </div>
         </section>
 

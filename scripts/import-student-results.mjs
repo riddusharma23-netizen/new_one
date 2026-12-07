@@ -1,358 +1,95 @@
 import fs from "node:fs";
+import path from "node:path";
 import XLSX from "xlsx";
 import mysql from "mysql2/promise";
 import nextEnv from "@next/env";
 
 const { loadEnvConfig } = nextEnv;
+const EXAMS = [{ type: "MONTHLY", start: 7 }, { type: "HALF_YEARLY", start: 18 }, { type: "ANNUAL", start: 29 }];
+const clean = (v) => String(v ?? "").replace(/\s+/g, " ").trim();
+const norm = (v) => clean(v).toLowerCase();
+const number = (v) => { const text = clean(v).replace(/%$/, ""); return text === "" ? null : Number(text); };
+const mark = (v) => { const n = number(v); return n === null || !Number.isFinite(n) || n < 0 ? null : n; };
+const resultStatus = (v) => /fail/i.test(clean(v)) ? "FAIL" : /pass|paas/i.test(clean(v)) ? "PASS" : null;
 
-const ASSESSMENTS = [
-  { type: "MONTHLY", start: 7, totalIndex: 17 },
-  { type: "HALF_YEARLY", start: 18, totalIndex: 28 },
-  { type: "ANNUAL", start: 29, totalIndex: 39 },
-];
-const SUBJECT_COUNT = 10;
+function parseArgs(argv) {
+  const o = { dryRun: false, file: null, session: null, sheet: null, source: "IMPORT" };
+  for (let i = 0; i < argv.length; i += 1) {
+    if (argv[i] === "--dry-run") o.dryRun = true;
+    else if (["--file", "--session", "--sheet", "--source"].includes(argv[i])) o[argv[i].slice(2)] = argv[++i];
+    else throw new Error(`Unknown option: ${argv[i]}`);
+  }
+  if (!o.file || !o.session || !/^\d{4}-\d{2}$/.test(o.session)) throw new Error('Usage: node scripts/import-student-results.mjs --file "workbook.xlsx" --session YYYY-YY --source HINDI|ENGLISH [--dry-run]');
+  if (!fs.existsSync(o.file)) throw new Error(`Workbook not found: ${o.file}`);
+  return o;
+}
 
-function parseArguments(args) {
-  const options = { dryRun: false, sheet: "Sheet1" };
+function parseDate(value) {
+  if (value === null || value === undefined || clean(value) === "") return null;
+  if (typeof value === "number") { const d = XLSX.SSF.parse_date_code(value); return d ? `${d.y}-${String(d.m).padStart(2, "0")}-${String(d.d).padStart(2, "0")}` : null; }
+  const d = new Date(value); return Number.isNaN(d.getTime()) ? null : d.toISOString().slice(0, 10);
+}
 
-  for (let index = 0; index < args.length; index += 1) {
-    const arg = args[index];
-    if (arg === "--dry-run") {
-      options.dryRun = true;
-    } else if (arg === "--file" || arg === "--session" || arg === "--sheet") {
-      const value = args[index + 1];
-      if (!value || value.startsWith("--")) {
-        throw new Error(`Missing value after ${arg}.`);
+function parseSheet(rows, sheet, session, log) {
+  const headerIndex = rows.slice(0, 12).findIndex((row) => row?.some((v) => /roll|क्रमांक|अनुक्रम/i.test(clean(v))) && row.some((v) => /name|नाम/i.test(clean(v))));
+  if (headerIndex < 0) { log.skipped.push(`${sheet}: no student header`); return []; }
+  const headers = rows[headerIndex] || [];
+  const find = (...patterns) => headers.findIndex((h) => patterns.some((p) => p.test(clean(h))));
+  const roll = find(/roll|रोल|क्रमांक|अनुक्रम/i), name = find(/student.*name|name|विद्यार्थी|छात्र.*नाम/i), cls = find(/^class|कक्षा/i), reg = find(/reg|पंजी|पंजिका/i), father = find(/father|पिता/i), mother = find(/mother|माता/i), dob = find(/dob|जन्म/i);
+  const subjects = headers.slice(7, 17).map((h) => clean(h).split(/\r?\n/)[0]).filter(Boolean);
+  if (roll < 0 || name < 0 || subjects.length !== 10) { log.skipped.push(`${sheet}: unsupported layout`); return []; }
+  const records = [], seen = new Set();
+  for (const row of rows.slice(headerIndex + 1)) {
+    const rollNo = clean(row[roll]), studentName = clean(row[name]);
+    if (!rollNo || !studentName || /total|signature|हस्ताक्षर|principal|प्रधानाचार्य|class teacher/i.test(`${studentName} ${rollNo}`)) { if (rollNo || studentName) log.skipped.push(`${sheet}: non-student row`); continue; }
+    const key = `${norm(rollNo)}|${norm(row[cls])}|${session}`;
+    if (seen.has(key)) { log.conflicts.push(`${sheet}: duplicate ${rollNo}`); continue; }
+    seen.add(key);
+    const exams = EXAMS.map((exam) => ({ type: exam.type, subjectMarks: subjects.map((subject, i) => ({ subject, max: Number((clean(headers[exam.start + i]).match(/(\d+)\s*$/) || [])[1] || 0), obtain: mark(row[exam.start + i]) })) }));
+    const record = { sheet, student: { studentName, fatherName: father < 0 ? null : clean(row[father]) || null, motherName: mother < 0 ? null : clean(row[mother]) || null, dateOfBirth: dob < 0 ? null : parseDate(row[dob]), classLabel: cls < 0 ? "" : clean(row[cls]), rollNo, registrationNo: reg < 0 ? null : clean(row[reg]) || null, session }, exams, maxMarks: 1500, obtainMarks: number(row[40]), percentage: number(row[41]), status: resultStatus(row[42]) };
+    if (!record.student.classLabel || record.obtainMarks === null || !record.status) { log.skipped.push(`${sheet}: incomplete row ${rollNo}`); continue; }
+    records.push(record);
+  }
+  return records;
+}
+
+function parseWorkbook(file, session, selectedSheet, source) {
+  const workbook = XLSX.readFile(file, { cellDates: false }); const log = { skipped: [], conflicts: [] }; const records = [];
+  const seen = new Map();
+  for (const sheet of workbook.SheetNames.filter((s) => !selectedSheet || s === selectedSheet)) {
+    for (const record of parseSheet(XLSX.utils.sheet_to_json(workbook.Sheets[sheet], { header: 1, defval: null, raw: true }), sheet, session, log)) {
+      const key = `${source}|${norm(record.student.rollNo)}|${norm(record.student.classLabel)}|${session}`;
+      const previous = seen.get(key);
+      if (previous) {
+        if (norm(previous.student.studentName) !== norm(record.student.studentName)) log.conflicts.push(`${sheet}: conflicting duplicate register ${record.student.registrationNo}`);
+        continue;
       }
-      options[arg.slice(2)] = value;
-      index += 1;
-    } else {
-      throw new Error(`Unknown option: ${arg}`);
+      seen.set(key, record); records.push(record);
     }
   }
-
-  if (!options.file || !options.session) {
-    throw new Error(
-      'Usage: node scripts/import-student-results.mjs --file "<workbook.xlsx>" --session YYYY-YY [--dry-run]'
-    );
-  }
-  if (!/^\d{4}-\d{2}$/.test(options.session)) {
-    throw new Error("Session must use the YYYY-YY format, such as 2024-25.");
-  }
-  if (!fs.existsSync(options.file)) {
-    throw new Error(`Workbook not found: ${options.file}`);
-  }
-
-  return options;
+  if (!records.length) throw new Error("No importable student rows found.");
+  return { records, log };
 }
 
-function requiredNumber(value, label) {
-  if (value === null || value === undefined || value === "") {
-    throw new Error(`Missing ${label} in the workbook.`);
-  }
-  const parsed = Number(value);
-  if (!Number.isFinite(parsed)) {
-    throw new Error(`Invalid ${label} in the workbook.`);
-  }
-  return parsed;
-}
-
-function marksValue(value, label) {
-  if (value === null || value === undefined || value === "") return null;
-  const parsed = Number(value);
-  if (!Number.isInteger(parsed) || parsed < 0) {
-    throw new Error(`Invalid marks for ${label}.`);
-  }
-  return parsed;
-}
-
-function headerMaximum(value, label) {
-  const match = String(value ?? "").match(/(\d+)\s*$/);
-  if (!match) throw new Error(`Could not read maximum marks for ${label}.`);
-  return Number(match[1]);
-}
-
-function dateValue(value) {
-  if (value === null || value === undefined || value === "") return null;
-
-  if (typeof value === "number") {
-    const parsed = XLSX.SSF.parse_date_code(value);
-    if (!parsed) throw new Error("Invalid student date of birth in the workbook.");
-    return `${parsed.y}-${String(parsed.m).padStart(2, "0")}-${String(parsed.d).padStart(2, "0")}`;
-  }
-
-  const date = value instanceof Date ? value : new Date(value);
-  if (Number.isNaN(date.getTime())) {
-    throw new Error("Invalid student date of birth in the workbook.");
-  }
-  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}-${String(date.getUTCDate()).padStart(2, "0")}`;
-}
-
-function parseWorkbook(file, sheetName, session) {
-  const workbook = XLSX.readFile(file, { cellDates: false });
-  const worksheet = workbook.Sheets[sheetName];
-  if (!worksheet) throw new Error(`Worksheet "${sheetName}" was not found.`);
-
-  const rows = XLSX.utils.sheet_to_json(worksheet, {
-    header: 1,
-    defval: null,
-    raw: true,
-  });
-  const headers = rows[1];
-  if (!headers || headers.length < 43) {
-    throw new Error("The selected worksheet does not have the expected result columns.");
-  }
-
-  const subjectNamesForExam = (start) =>
-    Array.from({ length: SUBJECT_COUNT }, (_, index) =>
-      String(headers[start + index] ?? "").split(/\r?\n/)[0].trim()
-    );
-  const subjects = subjectNamesForExam(7);
-  if (subjects.some((subject) => !subject)) {
-    throw new Error("A subject name is missing from the workbook.");
-  }
-  const assessments = ASSESSMENTS.map(({ type, start, totalIndex }) => {
-    const examSubjects = subjectNamesForExam(start);
-    if (examSubjects.some((subject, index) => subject !== subjects[index])) {
-      throw new Error(`The subject columns do not match for ${type}.`);
-    }
-    const subjectMarks = examSubjects.map((subject, index) => ({
-      subject,
-      max: headerMaximum(headers[start + index], subject),
-      obtain: null,
-    }));
-    const max = subjectMarks.reduce((sum, item) => sum + item.max, 0);
-    if (max !== headerMaximum(headers[totalIndex], `${type} total`)) {
-      throw new Error(`The ${type} maximum does not match its subject columns.`);
-    }
-    return { type, start, totalIndex, subjectMarks, max };
-  });
-
-  const overallMax = headerMaximum(headers[40], "overall total");
-  if (overallMax !== assessments.reduce((sum, exam) => sum + exam.max, 0)) {
-    throw new Error("The overall maximum does not match the assessment columns.");
-  }
-
-  const dataRows = rows.slice(2).filter((row) => row?.[0] != null && row?.[3]);
-  if (dataRows.length === 0) throw new Error("No student rows were found.");
-
-  const seenRollNumbers = new Set();
-  const students = dataRows.map((row) => {
-    const rollNo = String(row[0]).trim();
-    if (seenRollNumbers.has(rollNo)) {
-      throw new Error(`Duplicate roll number ${rollNo} in the workbook.`);
-    }
-    seenRollNumbers.add(rollNo);
-
-    const examResults = assessments.map((exam) => {
-      const subjectMarks = exam.subjectMarks.map((subject, index) => ({
-        ...subject,
-        obtain: marksValue(row[exam.start + index], subject.subject),
-      }));
-      const computedTotal = subjectMarks.reduce(
-        (sum, subject) => sum + (subject.obtain ?? 0),
-        0
-      );
-      const reportedTotal = requiredNumber(row[exam.totalIndex], `${exam.type} total`);
-      if (computedTotal !== reportedTotal) {
-        throw new Error(`Marks total mismatch for roll number ${rollNo} (${exam.type}).`);
+async function save(records, log, file, source) {
+  const connection = await mysql.createConnection({ host: process.env.DB_HOST, user: process.env.DB_USER, password: process.env.DB_PASSWORD ?? process.env.DB_PASS ?? "", database: process.env.DB_NAME, port: Number(process.env.DB_PORT || 3306) });
+  try { await connection.beginTransaction();
+    for (const record of records) {
+      const s = record.student;
+      await connection.execute(`INSERT INTO students (student_name,father_name,mother_name,date_of_birth,class_label,roll_no,registration_no,session,import_source,normalized_name,normalized_roll_no,normalized_class_label,normalized_session) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE student_name=VALUES(student_name),father_name=COALESCE(VALUES(father_name),father_name),mother_name=COALESCE(VALUES(mother_name),mother_name),date_of_birth=COALESCE(VALUES(date_of_birth),date_of_birth),class_label=VALUES(class_label),registration_no=COALESCE(VALUES(registration_no),registration_no),normalized_name=VALUES(normalized_name),normalized_roll_no=VALUES(normalized_roll_no),normalized_class_label=VALUES(normalized_class_label),normalized_session=VALUES(normalized_session)`, [s.studentName,s.fatherName,s.motherName,s.dateOfBirth,s.classLabel,s.rollNo,s.registrationNo,s.session,source,norm(s.studentName),norm(s.rollNo),norm(s.classLabel),norm(s.session)]);
+      const [[student]] = await connection.execute("SELECT id FROM students WHERE roll_no=? AND class_label=? AND session=? AND import_source=? LIMIT 1", [s.rollNo,s.classLabel,s.session,source]);
+      await connection.execute(`INSERT INTO results (student_id,session,max_marks,obtain_marks,percentage,result_status) VALUES (?,?,?,?,?,?) ON DUPLICATE KEY UPDATE max_marks=VALUES(max_marks),obtain_marks=VALUES(obtain_marks),percentage=VALUES(percentage),result_status=VALUES(result_status)`, [student.id,s.session,record.maxMarks,record.obtainMarks,record.percentage,record.status]);
+      const [[result]] = await connection.execute("SELECT id FROM results WHERE student_id=? AND session=?", [student.id,s.session]);
+      for (const exam of record.exams) for (const subject of exam.subjectMarks) {
+        const source = `${path.basename(file)} / ${record.sheet}`;
+        const [updated] = await connection.execute("UPDATE result_subjects SET max_marks=?,obtain_marks=?,source_sheet=? WHERE result_id=? AND exam_type=? AND subject=?", [subject.max,subject.obtain,source,result.id,exam.type,subject.subject]);
+        if (!updated.affectedRows) await connection.execute("INSERT INTO result_subjects (result_id,exam_type,subject,max_marks,obtain_marks,source_sheet) VALUES (?,?,?,?,?,?)", [result.id,exam.type,subject.subject,subject.max,subject.obtain,source]);
       }
-      return { type: exam.type, max: exam.max, obtain: reportedTotal, subjectMarks };
-    });
-
-    const maxMarks = overallMax;
-    const obtainMarks = requiredNumber(row[40], `overall total for roll number ${rollNo}`);
-    const computedOverall = examResults.reduce((sum, exam) => sum + exam.obtain, 0);
-    if (computedOverall !== obtainMarks) {
-      throw new Error(`Overall total mismatch for roll number ${rollNo}.`);
     }
-
-    const percentage = requiredNumber(row[41], `percentage for roll number ${rollNo}`);
-    const computedPercentage = (obtainMarks / maxMarks) * 100;
-    if (Math.abs(computedPercentage - percentage) > 0.02) {
-      throw new Error(`Percentage mismatch for roll number ${rollNo}.`);
-    }
-
-    const sourceStatus = String(row[42] ?? "").trim().toLowerCase();
-    const status = sourceStatus.includes("pass")
-      ? "PASS"
-      : sourceStatus.includes("fail")
-        ? "FAIL"
-        : null;
-    if (!status) throw new Error(`Invalid result status for roll number ${rollNo}.`);
-
-    return {
-      student: {
-        studentName: String(row[3]).trim(),
-        fatherName: row[4] == null ? null : String(row[4]).trim(),
-        motherName: row[5] == null ? null : String(row[5]).trim(),
-        dateOfBirth: dateValue(row[6]),
-        classLabel: String(row[2]).trim(),
-        rollNo,
-        registrationNo: row[1] == null ? null : String(row[1]).trim(),
-        session,
-      },
-      maxMarks,
-      obtainMarks,
-      percentage: Number(percentage.toFixed(2)),
-      status,
-      examResults,
-    };
-  });
-
-  return students;
-}
-
-async function importStudents(students) {
-  loadEnvConfig(process.cwd());
-  for (const name of ["DB_HOST", "DB_USER", "DB_NAME"]) {
-    if (!process.env[name]) throw new Error(`Missing required environment variable: ${name}`);
-  }
-
-  const connection = await mysql.createConnection({
-    host: process.env.DB_HOST,
-    user: process.env.DB_USER,
-    password: process.env.DB_PASSWORD ?? process.env.DB_PASS ?? "",
-    database: process.env.DB_NAME,
-    port: Number(process.env.DB_PORT || 3306),
-  });
-
-  try {
-    await connection.beginTransaction();
-
-    for (const record of students) {
-      const student = record.student;
-      await connection.execute(
-        `INSERT INTO students
-           (student_name, father_name, mother_name, date_of_birth, class_label,
-            roll_no, registration_no, session)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-         ON DUPLICATE KEY UPDATE
-           student_name = VALUES(student_name),
-           father_name = VALUES(father_name),
-           mother_name = VALUES(mother_name),
-           date_of_birth = VALUES(date_of_birth),
-           class_label = VALUES(class_label),
-           registration_no = VALUES(registration_no)`,
-        [
-          student.studentName,
-          student.fatherName,
-          student.motherName,
-          student.dateOfBirth,
-          student.classLabel,
-          student.rollNo,
-          student.registrationNo,
-          student.session,
-        ]
-      );
-
-      const [studentRows] = await connection.execute(
-        "SELECT id FROM students WHERE roll_no = ? AND session = ?",
-        [student.rollNo, student.session]
-      );
-      const studentId = studentRows[0]?.id;
-      if (!studentId) throw new Error(`Could not resolve student roll number ${student.rollNo}.`);
-
-      await connection.execute(
-        `INSERT INTO results
-           (student_id, session, overall_grade, max_marks, obtain_marks, percentage, result_status)
-         VALUES (?, ?, NULL, ?, ?, ?, ?)
-         ON DUPLICATE KEY UPDATE
-           overall_grade = NULL,
-           max_marks = VALUES(max_marks),
-           obtain_marks = VALUES(obtain_marks),
-           percentage = VALUES(percentage),
-           result_status = VALUES(result_status)`,
-        [
-          studentId,
-          student.session,
-          record.maxMarks,
-          record.obtainMarks,
-          record.percentage,
-          record.status,
-        ]
-      );
-
-      const [resultRows] = await connection.execute(
-        "SELECT id FROM results WHERE student_id = ? AND session = ?",
-        [studentId, student.session]
-      );
-      const resultId = resultRows[0]?.id;
-      if (!resultId) throw new Error(`Could not save result for roll number ${student.rollNo}.`);
-
-      await connection.execute("DELETE FROM result_subjects WHERE result_id = ?", [resultId]);
-
-      const subjectRows = record.examResults.flatMap((exam) =>
-        exam.subjectMarks.map((subject) => [
-          resultId,
-          exam.type,
-          subject.subject,
-          subject.max,
-          subject.obtain,
-          null,
-        ])
-      );
-      const placeholders = subjectRows.map(() => "(?, ?, ?, ?, ?, ?)").join(", ");
-      await connection.execute(
-        `INSERT INTO result_subjects
-           (result_id, exam_type, subject, max_marks, obtain_marks, grade)
-         VALUES ${placeholders}`,
-        subjectRows.flat()
-      );
-    }
-
     await connection.commit();
-  } catch (error) {
-    await connection.rollback();
-    throw error;
-  } finally {
-    await connection.end();
-  }
+  } catch (error) { await connection.rollback(); throw error; } finally { await connection.end(); }
+  console.log(JSON.stringify({ imported: records.length, skipped: log.skipped, conflicts: log.conflicts }));
 }
 
-async function main() {
-  const options = parseArguments(process.argv.slice(2));
-  const students = parseWorkbook(options.file, options.sheet, options.session);
-
-  if (options.dryRun) {
-    const subjectScores = students.reduce(
-      (sum, student) =>
-        sum + student.examResults.reduce((examSum, exam) => examSum + exam.subjectMarks.length, 0),
-      0
-    );
-    console.log(
-      JSON.stringify({
-        dryRun: true,
-        students: students.length,
-        overallResults: students.length,
-        subjectScores,
-        pass: students.filter((student) => student.status === "PASS").length,
-        fail: students.filter((student) => student.status === "FAIL").length,
-        blankSubjectScores: students.reduce(
-          (sum, student) =>
-            sum +
-            student.examResults.reduce(
-              (examSum, exam) =>
-                examSum + exam.subjectMarks.filter((subject) => subject.obtain === null).length,
-              0
-            ),
-          0
-        ),
-        session: options.session,
-      })
-    );
-    return;
-  }
-
-  await importStudents(students);
-  console.log(
-    `Imported ${students.length} student results and ${
-      students.length * ASSESSMENTS.length * SUBJECT_COUNT
-    } subject scores for session ${options.session}.`
-  );
-}
-
-main().catch((error) => {
-  console.error(error instanceof Error ? error.message : "Student result import failed.");
-  process.exitCode = 1;
-});
+async function main() { loadEnvConfig(process.cwd()); const options = parseArgs(process.argv.slice(2)); const parsed = parseWorkbook(options.file, options.session, options.sheet, options.source); if (options.dryRun) console.log(JSON.stringify({ dryRun: true, source: options.source, records: parsed.records.length, skipped: parsed.log.skipped, conflicts: parsed.log.conflicts })); else await save(parsed.records, parsed.log, options.file, options.source); }
+main().catch((error) => { console.error(error.message); process.exitCode = 1; });

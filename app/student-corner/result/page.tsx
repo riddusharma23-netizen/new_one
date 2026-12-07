@@ -10,21 +10,23 @@ export default function ResultPage() {
 
   return (
     <main className="result-page min-h-screen bg-[#f4f8fc] py-20">
-
       <div className="max-w-6xl mx-auto px-5">
-
         <div className="result-search-wrap">
           <ResultSearch onResult={setResult} />
         </div>
 
         {result && (
           <div className="result-card-wrap mt-10">
-            <ResultCard data={result} />
+            <ResultCard
+              data={result}
+              onReset={() => {
+                setResult(null);
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }}
+            />
           </div>
         )}
-
       </div>
-
     </main>
   );
 }
