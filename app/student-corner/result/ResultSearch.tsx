@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   GraduationCap,
   User,
@@ -18,11 +18,6 @@ interface ResultForm {
   rollNo: string;
   studentClass: string;
   session: string;
-}
-
-interface BatchOption {
-  session: string;
-  class_no: number;
 }
 
 interface ResultSearchProps {
@@ -123,7 +118,6 @@ function ResultCardBanner() {
 
 // ------------------- Main Component -------------------
 export default function ResultSearch({ onResult }: ResultSearchProps) {
-  const [batches, setBatches] = useState<BatchOption[]>([]);
   const [sessions, setSessions] = useState<string[]>([]);
   const [allClasses, setAllClasses] = useState<string[]>([]);
   const [form, setForm] = useState<ResultForm>({
@@ -143,13 +137,11 @@ export default function ResultSearch({ onResult }: ResultSearchProps) {
         const data = (payload.data ?? {}) as {
           sessions?: string[];
           classes?: number[];
-          batches?: BatchOption[];
         };
         const nextSessions = data.sessions ?? [];
         const nextClasses = (data.classes ?? []).map(String);
         setSessions(nextSessions);
         setAllClasses(nextClasses);
-        setBatches(data.batches ?? []);
         setForm((current) => ({
           ...current,
           session: current.session || nextSessions[0] || "",
@@ -161,27 +153,12 @@ export default function ResultSearch({ onResult }: ResultSearchProps) {
       .finally(() => setOptionsLoaded(true));
   }, []);
 
-  const classOptions = useMemo(() => {
-    if (batches.length > 0 && form.session) {
-      return batches
-        .filter((b) => b.session === form.session)
-        .map((b) => String(b.class_no));
-    }
-    return allClasses;
-  }, [allClasses, batches, form.session]);
-
   const update = (field: keyof ResultForm, value: string) => {
     setForm((f) => {
       if (field === "session") {
-        const availableForSession = batches
-          .filter((b) => b.session === value)
-          .map((b) => String(b.class_no));
-        const keepClass =
-          availableForSession.length === 0 || availableForSession.includes(f.studentClass);
         return {
           ...f,
           session: value,
-          studentClass: keepClass ? f.studentClass : "",
         };
       }
       return { ...f, [field]: value };
@@ -292,7 +269,7 @@ export default function ResultSearch({ onResult }: ResultSearchProps) {
             label="Class"
             icon={<Layers size={15} className="text-[#B60F17]" />}
             value={form.studentClass}
-            options={classOptions}
+            options={allClasses}
             placeholder={optionsLoaded ? "Select Class" : "Loading classes..."}
             disabled={noPublishedResults}
             onChange={(v) => update("studentClass", v)}

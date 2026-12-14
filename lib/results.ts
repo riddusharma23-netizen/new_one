@@ -298,6 +298,317 @@ export function parseMarkCell(
   return { marks: round2(num), is_absent: false };
 }
 
+function findHeaderRowIndex(rows: unknown[][]): {
+  headerRowIndex: number;
+  dataStartIndex: number;
+  isRecognizedHeader: boolean;
+} {
+  const limit = Math.min(6, rows.length);
+  for (let i = 0; i < limit; i++) {
+    const row = rows[i] ?? [];
+    const col0 = cleanText(row[0]).toLowerCase();
+    const col2 = cleanText(row[2]).toLowerCase();
+    const col3 = cleanText(row[3]).toLowerCase();
+    const hasRoll = col0.includes("roll");
+    const hasClassOrName = col2.includes("class") || col3.includes("name");
+    if (hasRoll && hasClassOrName) {
+      return { headerRowIndex: i, dataStartIndex: i + 1, isRecognizedHeader: true };
+    }
+  }
+  return { headerRowIndex: 1, dataStartIndex: 2, isRecognizedHeader: false };
+}
+
+function normalizeSubjectAlias(value: unknown): string {
+  const cleaned = cleanText(value)
+    .replace(/\([^)]*\)/g, " ")
+    .replace(/m\.?m\.?\s*\d+/gi, " ")
+    .replace(/\b\d+\b/g, " ")
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "");
+
+  const aliases: Record<string, string> = {
+    hindi: "hindi",
+    hindilanguage: "hindi",
+    math: "mathematics",
+    maths: "mathematics",
+    mathematics: "mathematics",
+    sanskrit: "sanskrit",
+    skt: "sanskrit",
+    english: "english",
+    eng: "english",
+    science: "science",
+    sci: "science",
+    socialscience: "social_science",
+    socialstudies: "social_science",
+    sst: "social_science",
+    ssc: "social_science",
+    computer: "computer",
+    comp: "computer",
+    generalknowledge: "general_knowledge",
+    gk: "general_knowledge",
+    sports: "sports",
+    sportsandphysicaleducation: "sports",
+    sportsphysicaleducation: "sports",
+    physicaleducation: "sports",
+    sportsphysicalexercise: "sports",
+    art: "art",
+    drawing: "art",
+  };
+
+  return aliases[cleaned] ?? cleaned;
+}
+
+type WorkbookLayout = {
+  dataStartIndex: number;
+  rollCol: number;
+  registerCol: number;
+  classCol: number;
+  nameCol: number;
+  fatherCol: number;
+  motherCol: number;
+  dobCol: number;
+  subjectCols: Record<Exam, Array<{ subject: SubjectConfig; col: number }>>;
+  totalCols: Record<Exam, number | null>;
+  grandTotalCol: number | null;
+  percentageCol: number | null;
+  resultCol: number | null;
+};
+
+function buildStandardLayout(
+  sorted: SubjectConfig[],
+  dataStartIndex: number
+): WorkbookLayout {
+  const starts: Record<Exam, number> = { monthly: 7, half_yearly: 18, annual: 29 };
+  return {
+    dataStartIndex,
+    rollCol: 0,
+    registerCol: 1,
+    classCol: 2,
+    nameCol: 3,
+    fatherCol: 4,
+    motherCol: 5,
+    dobCol: 6,
+    subjectCols: {
+      monthly: sorted.map((subject, i) => ({ subject, col: starts.monthly + i })),
+      half_yearly: sorted.map((subject, i) => ({ subject, col: starts.half_yearly + i })),
+      annual: sorted.map((subject, i) => ({ subject, col: starts.annual + i })),
+    },
+    totalCols: { monthly: 17, half_yearly: 28, annual: 39 },
+    grandTotalCol: 40,
+    percentageCol: 41,
+    resultCol: 42,
+  };
+}
+
+function resolveWorkbookLayout(
+  sheet: XLSX.WorkSheet,
+  rows: unknown[][],
+  sorted: SubjectConfig[]
+): WorkbookLayout {
+  const { headerRowIndex, dataStartIndex, isRecognizedHeader } = findHeaderRowIndex(rows);
+  const headerRow = rows[headerRowIndex] ?? [];
+
+  let lastNonEmptyCol = -1;
+  for (let c = headerRow.length - 1; c >= 0; c--) {
+    if (cleanText(headerRow[c]) !== "") {
+      lastNonEmptyCol = c;
+      break;
+    }
+  }
+
+  // Standard 43-column positional layout (cols A..AQ)
+  if (!isRecognizedHeader || (lastNonEmptyCol >= 42 && sorted.length === 10)) {
+    return buildStandardLayout(sorted, dataStartIndex);
+  }
+
+  // Dynamic mapping for sheets with extra title rows or omitted subject columns
+  const groupRow: unknown[] = headerRowIndex > 0 ? [...(rows[headerRowIndex - 1] ?? [])] : [];
+  for (const merge of sheet["!merges"] ?? []) {
+    if (merge.s.r <= headerRowIndex - 1 && merge.e.r >= headerRowIndex - 1) {
+      const label = cleanText(rows[merge.s.r]?.[merge.s.c]);
+      if (label) {
+        for (let c = merge.s.c; c <= merge.e.c; c++) {
+          if (!cleanText(groupRow[c])) groupRow[c] = label;
+        }
+      }
+    }
+  }
+
+  let rollCol = -1;
+  let registerCol = -1;
+  let classCol = -1;
+  let nameCol = -1;
+  let fatherCol = -1;
+  let motherCol = -1;
+  let dobCol = -1;
+  const studentColIndices = new Set<number>();
+  const totalCols: Record<Exam, number | null> = {
+    monthly: null,
+    half_yearly: null,
+    annual: null,
+  };
+  let grandTotalCol: number | null = null;
+  let percentageCol: number | null = null;
+  let resultCol: number | null = null;
+
+  const genericTotalCols: number[] = [];
+
+  for (let c = 0; c <= lastNonEmptyCol; c++) {
+    const h = cleanText(headerRow[c]).toLowerCase();
+    const g = cleanText(groupRow[c]).toLowerCase();
+    if (!h) continue;
+
+    if (c <= 6) {
+      if (h.includes("roll")) { rollCol = c; studentColIndices.add(c); continue; }
+      if (h.includes("reg")) { registerCol = c; studentColIndices.add(c); continue; }
+      if (h === "class" || h.startsWith("class")) { classCol = c; studentColIndices.add(c); continue; }
+      if (h.includes("father")) { fatherCol = c; studentColIndices.add(c); continue; }
+      if (h.includes("mother")) { motherCol = c; studentColIndices.add(c); continue; }
+      if (h.includes("birth") || h.includes("dob")) { dobCol = c; studentColIndices.add(c); continue; }
+      if (h.includes("name")) { nameCol = c; studentColIndices.add(c); continue; }
+    }
+
+    if (/grand\s*total/i.test(h)) {
+      grandTotalCol = c;
+    } else if (/percentage|^%$/i.test(h) || h.includes("%")) {
+      percentageCol = c;
+    } else if (/^result$/i.test(h) || h.startsWith("result")) {
+      resultCol = c;
+    } else if (/monthly.*total/i.test(h)) {
+      totalCols.monthly = c;
+    } else if (/half[-\s]*yearly.*total/i.test(h)) {
+      totalCols.half_yearly = c;
+    } else if (/annual.*total/i.test(h)) {
+      totalCols.annual = c;
+    } else if (/\btotal\b/i.test(h)) {
+      if (g.includes("month")) totalCols.monthly = c;
+      else if (g.includes("half")) totalCols.half_yearly = c;
+      else if (g.includes("annual")) totalCols.annual = c;
+      else genericTotalCols.push(c);
+    }
+  }
+
+  const firstMarkCol = studentColIndices.size > 0 ? Math.max(...studentColIndices) + 1 : 7;
+  if (rollCol < 0) rollCol = 0;
+  if (registerCol < 0) registerCol = 1;
+  if (classCol < 0) classCol = 2;
+  if (nameCol < 0) nameCol = 3;
+  if (fatherCol < 0) fatherCol = 4;
+  if (motherCol < 0) motherCol = 5;
+  if (dobCol < 0) dobCol = 6;
+
+  for (const c of genericTotalCols) {
+    if (totalCols.monthly === null) totalCols.monthly = c;
+    else if (totalCols.half_yearly === null) totalCols.half_yearly = c;
+    else if (totalCols.annual === null) totalCols.annual = c;
+  }
+
+  // If all three totals match the standard 43-column indices, keep positional layout
+  if (totalCols.monthly === 17 && totalCols.half_yearly === 28 && totalCols.annual === 39) {
+    return buildStandardLayout(sorted, dataStartIndex);
+  }
+
+  const subjectByKey = new Map<string, SubjectConfig>();
+  for (const s of sorted) {
+    subjectByKey.set(s.subject_key, s);
+    subjectByKey.set(normalizeSubjectAlias(s.subject_name), s);
+  }
+
+  const subjectCols: WorkbookLayout["subjectCols"] = {
+    monthly: [],
+    half_yearly: [],
+    annual: [],
+  };
+
+  const summaryCols = new Set(
+    [
+      totalCols.monthly,
+      totalCols.half_yearly,
+      totalCols.annual,
+      grandTotalCol,
+      percentageCol,
+      resultCol,
+    ].filter((v): v is number => v !== null)
+  );
+
+  for (let c = firstMarkCol; c <= lastNonEmptyCol; c++) {
+    if (summaryCols.has(c)) continue;
+    const h = cleanText(headerRow[c]);
+    if (!h) continue;
+
+    const g = cleanText(groupRow[c]).toLowerCase();
+    let exam: Exam | null = null;
+    if (g.includes("month")) exam = "monthly";
+    else if (g.includes("half")) exam = "half_yearly";
+    else if (g.includes("annual")) exam = "annual";
+    else if (totalCols.monthly !== null && c < totalCols.monthly) exam = "monthly";
+    else if (totalCols.half_yearly !== null && c < totalCols.half_yearly) exam = "half_yearly";
+    else if (totalCols.annual !== null && c < totalCols.annual) exam = "annual";
+
+    if (!exam) continue;
+
+    const alias = normalizeSubjectAlias(h);
+    const subject = subjectByKey.get(alias);
+    if (subject && !subjectCols[exam].some((entry) => entry.subject.subject_key === subject.subject_key)) {
+      subjectCols[exam].push({ subject, col: c });
+    }
+  }
+
+  return {
+    dataStartIndex,
+    rollCol,
+    registerCol,
+    classCol,
+    nameCol,
+    fatherCol,
+    motherCol,
+    dobCol,
+    subjectCols,
+    totalCols,
+    grandTotalCol,
+    percentageCol,
+    resultCol,
+  };
+}
+
+export function detectResultWorkbookClass(buffer: ArrayBuffer): number | null {
+  const workbook = XLSX.read(buffer, { type: "array", cellDates: false });
+  const firstSheetName = workbook.SheetNames[0];
+  if (!firstSheetName) return null;
+
+  const sheet = workbook.Sheets[firstSheetName];
+  const rows = XLSX.utils.sheet_to_json<unknown[]>(sheet, {
+    header: 1,
+    defval: null,
+    raw: true,
+  });
+
+  const { headerRowIndex, dataStartIndex, isRecognizedHeader } = findHeaderRowIndex(rows);
+  let classCol = 2;
+  if (isRecognizedHeader) {
+    const headerRow = rows[headerRowIndex] ?? [];
+    for (let c = 0; c <= Math.min(6, headerRow.length - 1); c++) {
+      const h = cleanText(headerRow[c]).toLowerCase();
+      if (h === "class" || h.startsWith("class")) {
+        classCol = c;
+        break;
+      }
+    }
+  }
+
+  const classes = new Set<number>();
+  for (const row of rows.slice(dataStartIndex)) {
+    const values = row as unknown[];
+    const rawClass = cleanText(values[classCol]);
+    const sheetClass = Number(rawClass);
+    if (rawClass && Number.isInteger(sheetClass) && sheetClass > 0) {
+      classes.add(sheetClass);
+    }
+  }
+
+  return classes.size === 1 ? classes.values().next().value ?? null : null;
+}
+
 export function parseResultWorkbook(
   buffer: ArrayBuffer,
   classNo: number,
@@ -317,8 +628,7 @@ export function parseResultWorkbook(
   });
 
   const sorted = [...config].sort((a, b) => a.display_order - b.display_order);
-  const starts: Record<Exam, number> = { monthly: 7, half_yearly: 18, annual: 29 };
-  const totalCols: Record<Exam, number> = { monthly: 17, half_yearly: 28, annual: 39 };
+  const layout = resolveWorkbookLayout(sheet, rows, sorted);
   const examLabels: Record<Exam, string> = {
     monthly: "Monthly",
     half_yearly: "Half-Yearly",
@@ -329,28 +639,28 @@ export function parseResultWorkbook(
   const seenRegisters = new Set<string>();
   const parsedRows: ParsedStudent[] = [];
 
-  for (let index = 0; index < rows.slice(2).length; index++) {
-    const row = rows[index + 2] ?? [];
+  for (let index = layout.dataStartIndex; index < rows.length; index++) {
+    const row = rows[index] ?? [];
     const hasAnyValue = row.some((value) => value !== null && cleanText(value) !== "");
     if (!hasAnyValue) continue;
 
     // Ignore untouched template starter rows that only have Class pre-filled in Col C.
     const onlyClassColFilled = row.every(
-      (value, colIdx) => colIdx === 2 || value === null || cleanText(value) === ""
+      (value, colIdx) => colIdx === layout.classCol || value === null || cleanText(value) === ""
     );
     if (onlyClassColFilled) continue;
 
     const warnings: string[] = [];
     const errors: string[] = [];
-    const rowNo = index + 3;
+    const rowNo = index + 1;
 
-    const rawClass = cleanText(row[2]);
+    const rawClass = cleanText(row[layout.classCol]);
     const sheetClass = Number(rawClass);
     if (!Number.isInteger(sheetClass) || sheetClass !== classNo) {
       errors.push(`Sheet says class ${rawClass || "blank"} but you selected class ${classNo}`);
     }
 
-    const rollRaw = cleanText(row[0]);
+    const rollRaw = cleanText(row[layout.rollCol]);
     const roll = Number(rollRaw);
     if (!rollRaw || !Number.isInteger(roll) || roll <= 0) {
       errors.push("Roll No. is required and must be a positive whole number");
@@ -360,7 +670,7 @@ export function parseResultWorkbook(
       seenRolls.add(roll);
     }
 
-    const registerNo = cleanText(row[1]) || null;
+    const registerNo = cleanText(row[layout.registerCol]) || null;
     if (registerNo) {
       if (seenRegisters.has(registerNo)) {
         warnings.push(`Duplicate register number ${registerNo} in this file`);
@@ -368,13 +678,13 @@ export function parseResultWorkbook(
       seenRegisters.add(registerNo);
     }
 
-    const name = cleanText(row[3]);
+    const name = cleanText(row[layout.nameCol]);
     if (!name) {
       errors.push("Student Name is required");
     }
 
-    const dobRaw = cleanText(row[6]);
-    const dob = parseDobValue(row[6]);
+    const dobRaw = cleanText(row[layout.dobCol]);
+    const dob = parseDobValue(row[layout.dobCol]);
     if (dobRaw && !dob) {
       warnings.push(`Date of birth "${dobRaw}" could not be parsed`);
     }
@@ -384,10 +694,14 @@ export function parseResultWorkbook(
 
     for (const exam of EXAMS) {
       marks[exam] = {};
-      sorted.forEach((subject, subjectIndex) => {
+      for (const subject of sorted) {
+        marks[exam][subject.subject_key] = { marks: null, is_absent: false };
+      }
+
+      for (const { subject, col } of layout.subjectCols[exam]) {
         const max = Number(subject[`${exam}_max` as keyof SubjectConfig]) || 0;
         const parsedMark = parseMarkCell(
-          row[starts[exam] + subjectIndex],
+          row[col],
           max,
           `${examLabels[exam]} ${subject.subject_name}`,
           errors,
@@ -397,15 +711,18 @@ export function parseResultWorkbook(
         if (!parsedMark.is_absent && parsedMark.marks !== null) {
           examTotals[exam] = round2(examTotals[exam] + parsedMark.marks);
         }
-      });
+      }
 
-      const providedText = cleanText(row[totalCols[exam]]);
-      if (providedText !== "") {
-        const providedTotal = Number(providedText);
-        if (Number.isFinite(providedTotal) && Math.abs(providedTotal - examTotals[exam]) > 0.01) {
-          warnings.push(
-            `${examLabels[exam]} total in Excel (${providedTotal}) differs from calculated (${examTotals[exam]})`
-          );
+      const totalCol = layout.totalCols[exam];
+      if (totalCol !== null) {
+        const providedText = cleanText(row[totalCol]);
+        if (providedText !== "") {
+          const providedTotal = Number(providedText);
+          if (Number.isFinite(providedTotal) && Math.abs(providedTotal - examTotals[exam]) > 0.01) {
+            warnings.push(
+              `${examLabels[exam]} total in Excel (${providedTotal}) differs from calculated (${examTotals[exam]})`
+            );
+          }
         }
       }
     }
@@ -415,16 +732,63 @@ export function parseResultWorkbook(
       minSubjectPercentage,
     });
 
-    const providedGrandText = cleanText(row[40]);
-    if (providedGrandText !== "") {
-      const providedGrand = Number(providedGrandText);
-      if (
-        Number.isFinite(providedGrand) &&
-        Math.abs(providedGrand - calculated.grand_total) > 0.01
-      ) {
-        warnings.push(
-          `Grand total in Excel (${providedGrand}) differs from calculated (${calculated.grand_total})`
-        );
+    if (layout.percentageCol !== null) {
+      const pctRaw = row[layout.percentageCol];
+      const pctText = cleanText(pctRaw);
+      if (pctText !== "") {
+        const pctCell = sheet[XLSX.utils.encode_cell({ r: index, c: layout.percentageCol })];
+        const isPercentFormatted =
+          typeof pctRaw === "number" &&
+          ((typeof pctCell?.w === "string" && pctCell.w.includes("%")) ||
+            (typeof pctCell?.z === "string" && pctCell.z.includes("%")));
+
+        const providedPercentage = isPercentFormatted
+          ? round2(pctRaw * 100)
+          : Number(pctText.replace(/%$/, ""));
+
+        if (
+          Number.isFinite(providedPercentage) &&
+          Math.abs(providedPercentage - calculated.percentage) > 0.02
+        ) {
+          warnings.push(
+            `Percentage in Excel (${providedPercentage}) differs from calculated (${calculated.percentage})`
+          );
+        } else if (!Number.isFinite(providedPercentage)) {
+          warnings.push("Percentage in Excel is not numeric; the value was calculated from marks");
+        }
+      }
+    }
+
+    if (layout.resultCol !== null) {
+      const providedResult = cleanText(row[layout.resultCol]).toUpperCase();
+      if (providedResult !== "") {
+        const normalizedResult =
+          /^(PASS|PAAS)$/.test(providedResult) ? "PASS" :
+          providedResult === "FAIL" ? "FAIL" :
+          null;
+
+        if (normalizedResult === null) {
+          warnings.push("Result in Excel is not recognized; the value was calculated from marks");
+        } else if (normalizedResult !== calculated.result) {
+          warnings.push(
+            `Result in Excel (${normalizedResult}) differs from calculated (${calculated.result})`
+          );
+        }
+      }
+    }
+
+    if (layout.grandTotalCol !== null) {
+      const providedGrandText = cleanText(row[layout.grandTotalCol]);
+      if (providedGrandText !== "") {
+        const providedGrand = Number(providedGrandText);
+        if (
+          Number.isFinite(providedGrand) &&
+          Math.abs(providedGrand - calculated.grand_total) > 0.01
+        ) {
+          warnings.push(
+            `Grand total in Excel (${providedGrand}) differs from calculated (${calculated.grand_total})`
+          );
+        }
       }
     }
 
@@ -434,8 +798,8 @@ export function parseResultWorkbook(
       register_no: registerNo,
       name,
       name_normalized: normalizeName(name),
-      father_name: cleanText(row[4]) || null,
-      mother_name: cleanText(row[5]) || null,
+      father_name: cleanText(row[layout.fatherCol]) || null,
+      mother_name: cleanText(row[layout.motherCol]) || null,
       dob,
       marks,
       monthly_total: calculated.monthly_total,

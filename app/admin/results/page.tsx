@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   CheckCircle2,
   Download,
@@ -46,7 +47,9 @@ type ApiResponse<T> = {
 };
 
 export default function ResultsAdminPage() {
+  const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const previewRequestId = useRef(0);
 
   const [sessions, setSessions] = useState<string[]>(["2024-25", "2025-26"]);
   const [classes, setClasses] = useState<number[]>([6, 7, 8]);
@@ -72,7 +75,8 @@ export default function ResultsAdminPage() {
   const [previewRows, setPreviewRows] = useState<ParsedStudent[]>([]);
   const [previewSummary, setPreviewSummary] = useState<PreviewSummary | null>(null);
   const [previewFilename, setPreviewFilename] = useState("");
-  const [mode, setMode] = useState<"upsert" | "replace">("upsert");
+  const [detectedMismatchClass, setDetectedMismatchClass] = useState<number | null>(null);
+  const [mode, setMode] = useState<"insert_only" | "upsert" | "replace">("upsert");
   const [previewBusy, setPreviewBusy] = useState(false);
   const [importBusy, setImportBusy] = useState(false);
 
@@ -113,6 +117,10 @@ export default function ResultsAdminPage() {
       const response = await fetch(`/api/admin/results?${qs.toString()}`, {
         cache: "no-store",
       });
+      if (response.status === 401) {
+        router.push("/admin/login?from=/admin/results");
+        return;
+      }
       const payload = (await response.json()) as ApiResponse<{
         items: StudentRecord[];
         total: number;
@@ -134,7 +142,19 @@ export default function ResultsAdminPage() {
       setLimit(payload.data.limit);
       setBatch(payload.data.batch);
       if (payload.data.sessions.length) setSessions(payload.data.sessions);
-      if (payload.data.classes.length) setClasses(payload.data.classes);
+      if (payload.data.classes.length) {
+        setClasses(payload.data.classes);
+        if (!payload.data.classes.some((availableClass) => String(availableClass) === classNo)) {
+          previewRequestId.current += 1;
+          setPreviewBusy(false);
+          setPreviewRows([]);
+          setPreviewSummary(null);
+          setPreviewFilename("");
+          setDetectedMismatchClass(null);
+          setClassNo(String(payload.data.classes[0]));
+          setPage(1);
+        }
+      }
       if (payload.data.config.length) setConfig(payload.data.config);
       if (payload.data.settings) setSettings(payload.data.settings);
     } catch (reason) {
@@ -142,7 +162,7 @@ export default function ResultsAdminPage() {
     } finally {
       setLoadingList(false);
     }
-  }, [classNo, page, search, session]);
+  }, [classNo, page, router, search, session]);
 
   useEffect(() => {
     void Promise.resolve().then(loadResults);
@@ -161,6 +181,10 @@ export default function ResultsAdminPage() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name: trimmed }),
     });
+    if (response.status === 401) {
+      router.push("/admin/login?from=/admin/results");
+      return;
+    }
     const payload = (await response.json()) as ApiResponse<{
       sessions: string[];
       name: string;
@@ -177,30 +201,44 @@ export default function ResultsAdminPage() {
     setNotice(`Session ${trimmed} added.`);
   }
 
-  async function runPreview(selectedFile?: File | null) {
+  async function runPreview(selectedFile?: File | null, overrideClassNo?: string) {
     const targetFile = selectedFile ?? file;
+    const targetClass = overrideClassNo ?? classNo;
     if (!targetFile) {
       setError("Choose an .xlsx file first.");
       return;
     }
+    const requestId = ++previewRequestId.current;
     setError("");
     setNotice("");
+    setDetectedMismatchClass(null);
+    setPreviewRows([]);
+    setPreviewSummary(null);
+    setPreviewFilename("");
     setPreviewBusy(true);
     try {
       const formData = new FormData();
       formData.set("file", targetFile);
       formData.set("session", session);
-      formData.set("class", classNo);
+      formData.set("class", targetClass);
 
       const response = await fetch("/api/admin/results/preview", {
         method: "POST",
         body: formData,
       });
+      if (requestId !== previewRequestId.current) return;
+      if (response.status === 401) {
+        router.push("/admin/login?from=/admin/results");
+        return;
+      }
       const payload = (await response.json()) as ApiResponse<{
         rows: ParsedStudent[];
         summary: PreviewSummary;
         filename: string;
+        detectedClass: number | null;
+        effectiveClass: number;
       }>;
+      if (requestId !== previewRequestId.current) return;
 
       if (!response.ok || payload.success === false || !payload.data) {
         setPreviewRows([]);
@@ -211,13 +249,22 @@ export default function ResultsAdminPage() {
       setPreviewRows(payload.data.rows);
       setPreviewSummary(payload.data.summary);
       setPreviewFilename(payload.data.filename);
-      setNotice(
-        `Preview ready: ${payload.data.summary.valid} valid rows, ${payload.data.summary.warnings} with warnings, ${payload.data.summary.errors} with errors.`
-      );
+      setDetectedMismatchClass(payload.data.detectedClass);
+      if (payload.data.detectedClass) {
+        setError(
+          `Sheet contains Class ${payload.data.detectedClass} data, but Class ${targetClass} is selected. Switch the class or fix the file before importing.`
+        );
+      } else {
+        setNotice(
+          `Preview ready: ${payload.data.summary.valid} valid rows, ${payload.data.summary.warnings} with warnings, ${payload.data.summary.errors} with errors.`
+        );
+      }
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Unable to preview Excel file.");
+      if (requestId === previewRequestId.current) {
+        setError(reason instanceof Error ? reason.message : "Unable to preview Excel file.");
+      }
     } finally {
-      setPreviewBusy(false);
+      if (requestId === previewRequestId.current) setPreviewBusy(false);
     }
   }
 
@@ -247,17 +294,22 @@ export default function ResultsAdminPage() {
           rows: previewRows,
         }),
       });
+      if (response.status === 401) {
+        router.push("/admin/login?from=/admin/results");
+        return;
+      }
       const payload = (await response.json()) as ApiResponse<{
         imported: number;
         updated: number;
         skipped: number;
+        skippedExisting: number;
       }>;
       if (!response.ok || payload.success === false || !payload.data) {
         throw new Error(payload.message || "Import failed.");
       }
 
       setNotice(
-        `${payload.data.imported} student(s) imported, ${payload.data.updated} updated, ${payload.data.skipped} skipped. Batch is unpublished by default—click Publish when ready.`
+        `${payload.data.imported} student(s) imported, ${payload.data.updated} updated, ${payload.data.skipped} skipped (${payload.data.skippedExisting} already existed). Batch is unpublished by default—click Publish when ready.`
       );
       setPreviewRows([]);
       setPreviewSummary(null);
@@ -285,6 +337,10 @@ export default function ResultsAdminPage() {
         is_published: nextPublished,
       }),
     });
+    if (response.status === 401) {
+      router.push("/admin/login?from=/admin/results");
+      return;
+    }
     const payload = (await response.json()) as ApiResponse<{ is_published: boolean }>;
     if (!response.ok || payload.success === false) {
       setError(payload.message || "Unable to update publication status.");
@@ -313,6 +369,10 @@ export default function ResultsAdminPage() {
       `/api/admin/results/batches?session=${encodeURIComponent(session)}&class=${encodeURIComponent(classNo)}`,
       { method: "DELETE" }
     );
+    if (response.status === 401) {
+      router.push("/admin/login?from=/admin/results");
+      return;
+    }
     const payload = (await response.json()) as ApiResponse<null>;
     if (!response.ok || payload.success === false) {
       setError(payload.message || "Unable to delete batch.");
@@ -328,6 +388,10 @@ export default function ResultsAdminPage() {
     const response = await fetch(`/api/admin/results/students/${studentId}`, {
       cache: "no-store",
     });
+    if (response.status === 401) {
+      router.push("/admin/login?from=/admin/results");
+      return;
+    }
     const payload = (await response.json()) as ApiResponse<{
       student: StudentRecord;
       marks: Record<Exam, Record<string, ParsedMark>>;
@@ -362,6 +426,10 @@ export default function ResultsAdminPage() {
     const response = await fetch(`/api/admin/results/students/${student.id}`, {
       method: "DELETE",
     });
+    if (response.status === 401) {
+      router.push("/admin/login?from=/admin/results");
+      return;
+    }
     const payload = (await response.json()) as ApiResponse<null>;
     if (!response.ok || payload.success === false) {
       setError(payload.message || "Unable to delete student.");
@@ -417,8 +485,22 @@ export default function ResultsAdminPage() {
 
         {/* Alerts */}
         {error ? (
-          <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
-            {error}
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
+            <span>{error}</span>
+            {detectedMismatchClass ? (
+              <button
+                type="button"
+                onClick={() => {
+                  const nextClass = String(detectedMismatchClass);
+                  setClassNo(nextClass);
+                  setPage(1);
+                  void runPreview(file, nextClass);
+                }}
+                className="rounded-lg bg-red-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-red-800"
+              >
+                Switch to Class {detectedMismatchClass} &amp; re-preview
+              </button>
+            ) : null}
           </div>
         ) : null}
         {notice ? (
@@ -472,7 +554,14 @@ export default function ResultsAdminPage() {
               <select
                 value={session}
                 onChange={(e) => {
+                  previewRequestId.current += 1;
+                  setPreviewBusy(false);
+                  setError("");
+                  setNotice("");
                   setSession(e.target.value);
+                  setPreviewRows([]);
+                  setPreviewSummary(null);
+                  setDetectedMismatchClass(null);
                   setPage(1);
                 }}
                 className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm"
@@ -492,7 +581,14 @@ export default function ResultsAdminPage() {
               <select
                 value={classNo}
                 onChange={(e) => {
+                  previewRequestId.current += 1;
+                  setPreviewBusy(false);
+                  setError("");
+                  setNotice("");
                   setClassNo(e.target.value);
+                  setPreviewRows([]);
+                  setPreviewSummary(null);
+                  setDetectedMismatchClass(null);
                   setPage(1);
                 }}
                 className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm"
@@ -515,6 +611,7 @@ export default function ResultsAdminPage() {
                 accept=".xlsx"
                 onChange={(e) => {
                   const chosen = e.target.files?.[0] ?? null;
+                  e.target.value = "";
                   setFile(chosen);
                   if (chosen) void runPreview(chosen);
                 }}
@@ -532,6 +629,16 @@ export default function ResultsAdminPage() {
             >
               {previewBusy ? "Parsing..." : "Upload & preview"}
             </button>
+
+            <label className="inline-flex items-center gap-2 text-sm text-slate-700">
+              <input
+                type="radio"
+                name="import-mode"
+                checked={mode === "insert_only"}
+                onChange={() => setMode("insert_only")}
+              />
+              Add new students only (never overwrite)
+            </label>
 
             <label className="inline-flex items-center gap-2 text-sm text-slate-700">
               <input

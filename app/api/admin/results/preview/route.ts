@@ -1,7 +1,7 @@
 import { fail, ok } from "@/lib/http";
 import { requireAdmin } from "@/lib/auth";
 import { queryOne } from "@/lib/db";
-import { parseResultWorkbook } from "@/lib/results";
+import { detectResultWorkbookClass, parseResultWorkbook } from "@/lib/results";
 import {
   SESSION_REGEX,
   getResultSettings,
@@ -31,6 +31,9 @@ export async function POST(request: Request) {
       return fail("Valid session and class are required.");
     }
 
+    const workbookBuffer = await file.arrayBuffer();
+    const detectedClass = detectResultWorkbookClass(workbookBuffer);
+
     const config = await getSubjectConfig(classNo);
     if (config.length === 0) {
       return fail(`Class ${classNo} is not configured in result_subject_config.`);
@@ -38,7 +41,7 @@ export async function POST(request: Request) {
 
     const settings = await getResultSettings();
     const rows = parseResultWorkbook(
-      await file.arrayBuffer(),
+      workbookBuffer,
       classNo,
       config,
       settings.passPercentage,
@@ -66,6 +69,8 @@ export async function POST(request: Request) {
         warnings: rows.filter((r) => r.errors.length === 0 && r.warnings.length > 0).length,
         errors: rows.filter((r) => r.errors.length > 0).length,
       },
+      detectedClass: detectedClass && detectedClass !== classNo ? detectedClass : null,
+      effectiveClass: classNo,
       filename: file.name,
       existingBatch: existingBatch
         ? {

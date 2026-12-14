@@ -30,30 +30,73 @@ Change the development admin password and replace `AUTH_SECRET` with a unique ra
 
 ## Student results
 
-The result schema stores one overall result per student and session, with subject marks separated by `MONTHLY`, `HALF_YEARLY`, and `ANNUAL`. For an existing database, apply `database/migrations/20261120_student_results.sql` once after `database/schema.sql` has been installed.
+The results feature uses the existing MySQL database and one normalized schema migration:
 
-Validate the class result workbook before importing it:
+- `result_sessions` stores available academic sessions.
+- `result_batches` groups and publishes results by class and session.
+- `result_students` stores one student result per roll number, class, and session.
+- `result_marks` stores each subject mark by exam and cascades with its student record.
+- `result_subject_config` and `result_settings` hold subject maxima and calculation rules.
+
+The relationships and seed configuration for Classes 6–8 are documented in
+`database/migrations/20261207_results_batches.sql`. Apply `database/schema.sql`
+first, then apply that single results migration to an existing database:
 
 ```bash
-node scripts/import-student-results.mjs --file "C:\path\to\Class 6 result.xlsx" --session 2024-25 --dry-run
+mysql -u root cdic < database/migrations/20261207_results_batches.sql
 ```
 
-After confirming the dry-run, remove `--dry-run` to import. The importer reads `Sheet1`, validates the subject and overall totals, preserves unmarked subject scores as `NULL`, and can be safely rerun for the same roll numbers and session.
+Use the existing `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD` (or `DB_PASS`),
+and `DB_NAME` environment variables; no additional credentials are required.
+The importer reads the first worksheet of each `.xlsx` file, validates the
+three-exam subject layout, and calculates totals from individual marks. It runs
+in dry-run mode unless `--apply` is specified. Existing students are never
+overwritten: identical records are skipped as already imported, and records
+with conflicting data are reported and skipped. Invalid marks are reported
+with worksheet row and column and that student is skipped. Source totals,
+percentages, and result labels that disagree with the subject marks are
+reported as warnings.
 
-The public lookup endpoint is `GET /api/results` and requires all four query parameters:
-
-```text
-/api/results?studentName=<name>&rollNo=<roll>&class=<class>&session=<YYYY-YY>
-```
-
-Example API test from PowerShell:
+Preview all source files first:
 
 ```powershell
-curl.exe --get "http://localhost:3000/api/results" `
-  --data-urlencode "studentName=Demo Student" `
-  --data-urlencode "rollNo=DUMMY-601" `
-  --data-urlencode "class=6" `
-  --data-urlencode "session=2024-25"
+node scripts/import-student-results.mjs --session 2025-26 `
+  --file "C:\path\to\Class_6_Results_English (2).xlsx" `
+  --file "C:\path\to\Class_6_Results_English (3).xlsx" `
+  --file "C:\path\to\Class_7_Results_English (1).xlsx" `
+  --file "C:\path\to\Class_8_Results_English_Headings.xlsx"
+```
+
+After checking the counts and issue list, run the same command with `--apply`.
+The duplicate Class 6 workbook is deduplicated by class and roll number. The
+import is transactional, writes student marks in batches, and leaves each
+result batch unpublished until an administrator explicitly publishes it.
+Import history and publication status are available through the existing
+admin Results page.
+
+The public results form uses `POST /api/results/check` with the following JSON
+fields. It only returns results from batches that an administrator has
+published:
+
+```json
+{
+  "studentName": "Demo Student",
+  "rollNo": "601",
+  "class": "6",
+  "session": "2025-26"
+}
+```
+
+`GET /api/results` remains as a legacy lookup endpoint backed by the older
+results tables; the current public results form does not use it. The demo
+lookup row in `database/seed.sql` applies to that legacy endpoint.
+
+Example request to the current endpoint from PowerShell:
+
+```powershell
+curl.exe -X POST "http://localhost:3000/api/results/check" `
+  -H "Content-Type: application/json" `
+  -d '{\"studentName\":\"Demo Student\",\"rollNo\":\"601\",\"class\":\"6\",\"session\":\"2025-26\"}'
 ```
 
 The demo lookup row is added by `database/seed.sql`.

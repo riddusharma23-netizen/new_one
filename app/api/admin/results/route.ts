@@ -149,14 +149,17 @@ export async function POST(request: Request) {
     const body = (await request.json()) as {
       session?: string;
       class?: number;
-      mode?: "upsert" | "replace";
+      mode?: "insert_only" | "upsert" | "replace";
       filename?: string;
       rows?: ParsedStudent[];
     };
 
     const resultSession = cleanText(body.session);
     const classNo = Number(body.class);
-    const mode = body.mode === "replace" ? "replace" : "upsert";
+    const mode =
+      body.mode === "replace" || body.mode === "upsert"
+        ? body.mode
+        : "insert_only";
 
     if (!SESSION_REGEX.test(resultSession) || !Number.isInteger(classNo) || classNo <= 0 || !Array.isArray(body.rows)) {
       return fail("Invalid import request.");
@@ -256,6 +259,7 @@ export async function POST(request: Request) {
 
       let inserted = 0;
       let updated = 0;
+      let skippedExisting = 0;
 
       for (const row of validRows) {
         const [found] = await con.execute(
@@ -263,16 +267,19 @@ export async function POST(request: Request) {
           [resultSession, classNo, row.roll_no]
         );
         const existing = (found as { id: number }[])[0];
+        if (mode === "insert_only" && existing) {
+          skippedExisting++;
+          continue;
+        }
         if (existing) updated++;
-        else inserted++;
 
-        await con.execute(
+        const [studentWrite] = await con.execute(
           `INSERT INTO result_students (
              batch_id, session, class_no, roll_no, register_no, name, name_normalized,
              father_name, mother_name, dob, monthly_total, half_yearly_total, annual_total,
              grand_total, percentage, result
            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-           ON DUPLICATE KEY UPDATE
+           ${mode === "insert_only" ? "" : `ON DUPLICATE KEY UPDATE
              batch_id = VALUES(batch_id),
              register_no = VALUES(register_no),
              name = VALUES(name),
@@ -285,7 +292,7 @@ export async function POST(request: Request) {
              annual_total = VALUES(annual_total),
              grand_total = VALUES(grand_total),
              percentage = VALUES(percentage),
-             result = VALUES(result)`,
+             result = VALUES(result)`}`,
           [
             batchId,
             resultSession,
@@ -306,13 +313,21 @@ export async function POST(request: Request) {
           ]
         );
 
-        const [idRows] = await con.execute(
-          "SELECT id FROM result_students WHERE session = ? AND class_no = ? AND roll_no = ? LIMIT 1",
-          [resultSession, classNo, row.roll_no]
-        );
-        const studentId = (idRows as { id: number }[])[0].id;
+        const writeResult = studentWrite as { insertId: number };
+        if (!existing) inserted++;
 
-        await con.execute("DELETE FROM result_marks WHERE student_id = ?", [studentId]);
+        let studentId = writeResult.insertId;
+        if (mode !== "insert_only") {
+          const [idRows] = await con.execute(
+            "SELECT id FROM result_students WHERE session = ? AND class_no = ? AND roll_no = ? LIMIT 1",
+            [resultSession, classNo, row.roll_no]
+          );
+          studentId = (idRows as { id: number }[])[0].id;
+        }
+
+        if (mode !== "insert_only") {
+          await con.execute("DELETE FROM result_marks WHERE student_id = ?", [studentId]);
+        }
         for (const exam of EXAMS) {
           for (const subject of config) {
             const mark = row.marks[exam][subject.subject_key] ?? {
@@ -327,6 +342,16 @@ export async function POST(request: Request) {
         }
       }
 
+      const [batchCountRows] = await con.execute(
+        "SELECT COUNT(*) AS count FROM result_students WHERE batch_id = ?",
+        [batchId]
+      );
+      const importedRows = Number((batchCountRows as { count: number }[])[0]?.count ?? 0);
+      await con.execute(
+        "UPDATE result_batches SET imported_rows = ?, skipped_rows = ? WHERE id = ?",
+        [importedRows, skipped + skippedExisting, batchId]
+      );
+
       await con.commit();
       await logActivity(
         session.id,
@@ -338,7 +363,7 @@ export async function POST(request: Request) {
       revalidatePublic();
 
       return ok(
-        { imported: inserted, updated, skipped },
+        { imported: inserted, updated, skipped: skipped + skippedExisting, skippedExisting },
         "Results imported successfully"
       );
     } catch (err) {

@@ -5,6 +5,7 @@ import {
   calculateStudentResult,
   computeDivision,
   createResultTemplate,
+  detectResultWorkbookClass,
   normalizeName,
   parseDobValue,
   parseResultWorkbook,
@@ -111,6 +112,18 @@ assert.ok(parsed[2].errors.some((e) => e.includes("Sheet says class 7 but you se
 assert.ok(parsed[2].errors.some((e) => e.includes("25 is outside 0-20")));
 assert.ok(parsed[2].warnings.some((w) => w.includes("Date of birth")));
 
+// 5. Source summary fields that disagree with marks are reported, not trusted silently.
+const inconsistentSummaryRow = [...palakRow];
+inconsistentSummaryRow[41] = "0%";
+inconsistentSummaryRow[42] = "FAIL";
+const inconsistentSummary = parseResultWorkbook(
+  makeWorkbookBuffer([header1, header2, inconsistentSummaryRow]),
+  6,
+  CLASS6_CONFIG
+)[0];
+assert.ok(inconsistentSummary.warnings.some((w) => w.includes("Percentage in Excel")));
+assert.ok(inconsistentSummary.warnings.some((w) => w.includes("Result in Excel")));
+
 // 5. minSubjectPercentage setting test
 const strictCalc = calculateStudentResult(parsed[1].marks, CLASS6_CONFIG, {
   passPercentage: 33,
@@ -145,5 +158,51 @@ const reImported = parseResultWorkbook(
 assert.equal(reImported.length, 1);
 assert.equal(reImported[0].grand_total, 525);
 assert.equal(reImported[0].marks.annual.computer.is_absent, true);
+
+// 7. 3-row header sheet (title row + merged group row + column header row) + omitted subject columns + % formatted cell
+const titleRow = ["SMT. CHAMPI DEVI INTER COLLEGE"];
+const groupRow35 = [
+  null, null, null, null, null, null, null,
+  "Monthly Examination", null, null, null, null, null, null, null, null, null,
+  "Half-Yearly Examination", null, null, null, null,
+  "Annual Examination", null, null, null, null, null, null, null, null, null,
+];
+const colHeaderRow35 = [
+  "Roll No.", "Student Register No.", "Class", "Student Name", "Father's Name", "Mother's Name", "Date of Birth",
+  "Hindi (20)", "Mathematics (20)", "Sanskrit (20)", "English (20)", "Science (20)", "Social Science (20)", "Computer (20)", "General Knowledge (20)", "Art (20)", "Monthly Total",
+  "Hindi (100)", "Mathematics (100)", "English (50)", "Science (50)", "Half-Yearly Total",
+  "Hindi (100)", "Mathematics (100)", "Sanskrit (50)", "English (50)", "Science (50)", "Social Science (100)", "Computer (50)", "General Knowledge (50)", "Art (50)", "Annual Total",
+  "Grand Total", "Percentage", "Result",
+];
+const neeteshRow35 = [
+  101, "901", 6, "Neetesh", "Rajesh", "Kamla", "15-Jul-2014",
+  18, 19, 17, 16, 18, 19, 17, 15, 12, 151,
+  80, 85, 40, 45, 250,
+  82, 88, 42, 44, 43, 86, 40, 41, 44, 510,
+  911, 0.6073, "PASS",
+];
+const wb35 = XLSX.utils.book_new();
+const ws35 = XLSX.utils.aoa_to_sheet([titleRow, groupRow35, colHeaderRow35, neeteshRow35]);
+ws35["!merges"] = [
+  XLSX.utils.decode_range("H2:Q2"),
+  XLSX.utils.decode_range("R2:V2"),
+  XLSX.utils.decode_range("W2:AF2"),
+];
+ws35["AH4"] = { t: "n", v: 911 / 1500, z: "0.00%", w: "60.73%" };
+XLSX.utils.book_append_sheet(wb35, ws35, "Sheet1");
+const buf35 = XLSX.write(wb35, { type: "array", bookType: "xlsx" });
+
+assert.equal(detectResultWorkbookClass(buf35), 6);
+const parsed35 = parseResultWorkbook(buf35, 6, CLASS6_CONFIG, 33, null);
+assert.equal(parsed35.length, 1);
+assert.equal(parsed35[0].errors.length, 0);
+assert.equal(parsed35[0].name, "Neetesh");
+assert.equal(parsed35[0].monthly_total, 151);
+assert.equal(parsed35[0].half_yearly_total, 250);
+assert.equal(parsed35[0].annual_total, 510);
+assert.equal(parsed35[0].grand_total, 911);
+assert.equal(parsed35[0].percentage, 60.73);
+assert.equal(parsed35[0].result, "PASS");
+assert.equal(parsed35[0].warnings.length, 0);
 
 console.log("ALL RESULTS UNIT & ACCEPTANCE TESTS PASSED");
