@@ -31,6 +31,8 @@ export async function GET(request: Request) {
   const q = (params.get("q") ?? "").trim();
   const page = parsePositiveInt(params.get("page"), 1);
   const limit = 25;
+  const safeLimit = Math.max(1, Math.trunc(limit));
+  const safeOffset = Math.max(0, (Math.trunc(page) - 1) * safeLimit);
 
   const where = ["1=1"];
   const args: (string | number)[] = [];
@@ -78,8 +80,8 @@ export async function GET(request: Request) {
      JOIN result_batches rb ON rb.id = rs.batch_id
      WHERE ${condition}
      ORDER BY rs.session DESC, rs.class_no ASC, rs.roll_no ASC
-     LIMIT ? OFFSET ?`,
-    [...args, limit, (page - 1) * limit]
+     LIMIT ${safeLimit} OFFSET ${safeOffset}`,
+    args
   );
 
   const [sessions, classes, settings, batch, config] = await Promise.all([

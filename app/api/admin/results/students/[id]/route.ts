@@ -79,6 +79,9 @@ export async function PUT(request: Request, context: Ctx) {
     }
 
     const config = await getSubjectConfig(Number(existing.class_no));
+    if (config.length === 0) {
+      return fail(`Class ${existing.class_no} is not configured.`);
+    }
     const { marks, errors } = validateManualMarksInput(body.marks, config);
     if (errors.length > 0) {
       return fail(errors[0]);

@@ -50,6 +50,7 @@ export default function ResultsAdminPage() {
   const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const previewRequestId = useRef(0);
+  const listRequestId = useRef(0);
 
   const [sessions, setSessions] = useState<string[]>(["2024-25", "2025-26"]);
   const [classes, setClasses] = useState<number[]>([6, 7, 8]);
@@ -105,6 +106,7 @@ export default function ResultsAdminPage() {
   } | null>(null);
 
   const loadResults = useCallback(async () => {
+    const requestId = ++listRequestId.current;
     setLoadingList(true);
     try {
       const qs = new URLSearchParams({
@@ -117,6 +119,7 @@ export default function ResultsAdminPage() {
       const response = await fetch(`/api/admin/results?${qs.toString()}`, {
         cache: "no-store",
       });
+      if (requestId !== listRequestId.current) return;
       if (response.status === 401) {
         router.push("/admin/login?from=/admin/results");
         return;
@@ -132,16 +135,35 @@ export default function ResultsAdminPage() {
         settings: ResultSettings;
         batch: BatchInfo | null;
       }>;
+      if (requestId !== listRequestId.current) return;
 
       if (!response.ok || payload.success === false || !payload.data) {
         throw new Error(payload.message || "Unable to load results.");
+      }
+
+      const maxPage = Math.max(1, Math.ceil(payload.data.total / payload.data.limit));
+      if (page > maxPage) {
+        setPage(maxPage);
+        return;
       }
 
       setItems(payload.data.items);
       setTotal(payload.data.total);
       setLimit(payload.data.limit);
       setBatch(payload.data.batch);
-      if (payload.data.sessions.length) setSessions(payload.data.sessions);
+      if (payload.data.sessions.length) {
+        setSessions(payload.data.sessions);
+        if (!payload.data.sessions.includes(session)) {
+          previewRequestId.current += 1;
+          setPreviewBusy(false);
+          setPreviewRows([]);
+          setPreviewSummary(null);
+          setPreviewFilename("");
+          setDetectedMismatchClass(null);
+          setSession(payload.data.sessions[0]);
+          setPage(1);
+        }
+      }
       if (payload.data.classes.length) {
         setClasses(payload.data.classes);
         if (!payload.data.classes.some((availableClass) => String(availableClass) === classNo)) {
@@ -155,12 +177,16 @@ export default function ResultsAdminPage() {
           setPage(1);
         }
       }
-      if (payload.data.config.length) setConfig(payload.data.config);
+      setConfig(payload.data.config);
       if (payload.data.settings) setSettings(payload.data.settings);
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Unable to load results.");
+      if (requestId === listRequestId.current) {
+        setError(reason instanceof Error ? reason.message : "Unable to load results.");
+      }
     } finally {
-      setLoadingList(false);
+      if (requestId === listRequestId.current) {
+        setLoadingList(false);
+      }
     }
   }, [classNo, page, router, search, session]);
 
@@ -664,7 +690,7 @@ export default function ResultsAdminPage() {
               <button
                 type="button"
                 onClick={() => void confirmImport()}
-                disabled={importBusy || (previewSummary?.valid ?? 0) === 0}
+                disabled={importBusy || (previewSummary?.valid ?? 0) === 0 || Boolean(detectedMismatchClass)}
                 className="ml-auto inline-flex items-center gap-2 rounded-xl bg-[#B60F17] px-5 py-2 text-sm font-semibold text-white disabled:opacity-50"
               >
                 <CheckCircle2 className="h-4 w-4" />
