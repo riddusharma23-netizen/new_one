@@ -319,12 +319,30 @@ function findHeaderRowIndex(rows: unknown[][]): {
 }
 
 function normalizeSubjectAlias(value: unknown): string {
-  const cleaned = cleanText(value)
+  const raw = cleanText(value)
     .replace(/\([^)]*\)/g, " ")
     .replace(/m\.?m\.?\s*\d+/gi, " ")
     .replace(/\b\d+\b/g, " ")
-    .toLowerCase()
-    .replace(/[^a-z0-9]/g, "");
+    .trim();
+
+  const hindiAliases: Array<[RegExp, string]> = [
+    [/हिंदी|हिन्दी/, "hindi"],
+    [/गणित/, "mathematics"],
+    [/संस्कृत/, "sanskrit"],
+    [/अंग्रेजी|अंग्रेज़ी/, "english"],
+    [/सामजिक|सामाजिक/, "social_science"],
+    [/विज्ञान/, "science"],
+    [/कंप्यूटर|कम्प्यूटर/, "computer"],
+    [/सामान्य\s*ज्ञान/, "general_knowledge"],
+    [/खेल|शा\.?\s*शिक्षा|शारीरिक/, "sports"],
+    [/कला/, "art"],
+  ];
+
+  for (const [pattern, key] of hindiAliases) {
+    if (pattern.test(raw)) return key;
+  }
+
+  const cleaned = raw.toLowerCase().replace(/[^a-z0-9]/g, "");
 
   const aliases: Record<string, string> = {
     hindi: "hindi",
@@ -340,6 +358,9 @@ function normalizeSubjectAlias(value: unknown): string {
     sci: "science",
     socialscience: "social_science",
     socialstudies: "social_science",
+    socialsci: "social_science",
+    social: "social_science",
+    samajikvigyan: "social_science",
     sst: "social_science",
     ssc: "social_science",
     computer: "computer",
