@@ -52,19 +52,6 @@ export default function SchedulesPage() {
 
   return (
     <main className="min-h-screen bg-[#fffaf5] pb-8 text-[#542b24]">
-      <header className="bg-[linear-gradient(112deg,#951c12,#b60f17,#df5b00)] px-4 py-3.5 text-white shadow-lg sm:px-8">
-        <div className="flex w-full flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3.5">
-            <BookOpen size={42} strokeWidth={2} aria-hidden="true" />
-            <div>
-              <h1 className="text-2xl font-extrabold leading-none tracking-tight sm:text-3xl">School Timetable</h1>
-              <p className="mt-1 text-xs text-orange-100 sm:text-sm">{SCHOOL_NAME} · Classes 6–12</p>
-            </div>
-          </div>
-          <p className="hidden text-xs font-medium tracking-wide text-orange-100 sm:block">Learn <span className="px-1">•</span> Grow <span className="px-1">•</span> Succeed</p>
-        </div>
-      </header>
-
       <section className="w-full px-3 pt-3 sm:px-5 lg:px-7">
         <div className="mb-3 flex justify-end">
           <button

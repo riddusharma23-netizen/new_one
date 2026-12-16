@@ -8,9 +8,7 @@ import Navbar from "@/components/Navbar";
 export default function SiteChrome({ children }: { children: ReactNode }) {
   const pathname = usePathname() ?? "";
   const isAdminRoute = pathname === "/admin" || pathname.startsWith("/admin/");
-  const isTimetableRoute =
-    pathname === "/schedules" || pathname.startsWith("/schedules/");
-  const showPublicChrome = !isAdminRoute && !isTimetableRoute;
+  const showPublicChrome = !isAdminRoute;
 
   return (
     <>

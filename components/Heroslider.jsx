@@ -85,11 +85,20 @@ export default function HeroSlider() {
         {extendedSlides.map((slide, i) => (
           <div
             key={i}
-            className="relative h-full min-w-full bg-cover bg-center bg-no-repeat"
-            style={{
-              backgroundImage: `url(${slide.img})`,
-            }}
+            className="relative h-full min-w-full overflow-hidden"
           >
+            <div
+              className={`absolute inset-0 bg-cover bg-center bg-no-repeat transition-transform duration-[10000ms] ease-linear ${active === i ? 'scale-110' : 'scale-100'}`}
+              style={{
+                backgroundImage: `url(${slide.img})`,
+              }}
+            />
+            {/* Live Background Overlay - Floating Particles inside slider */}
+            <div className="absolute inset-0 z-0 opacity-30 pointer-events-none">
+                <div className="absolute top-1/4 left-1/4 w-64 h-64 bg-white/20 rounded-full blur-3xl animate-pulse" />
+                <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-orange-400/20 rounded-full blur-3xl animate-pulse delay-700" />
+            </div>
+
             {/* Overlay */}
             <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-r from-slate-950/75 via-slate-950/40 to-slate-950/10 px-5 pb-10 text-left sm:px-10 md:justify-start md:px-16 lg:px-24">
               <div className="home-hero-copy max-w-2xl text-white">

@@ -12,8 +12,8 @@ export default function HomeIntro({ children }: { children: ReactNode }) {
   useEffect(() => {
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (reducedMotion) {
-      setVisible(false);
       document.documentElement.classList.add("home-intro-ready");
+      setTimeout(() => setVisible(false), 0);
       return;
     }
 

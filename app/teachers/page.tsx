@@ -3,107 +3,90 @@
 import { useEffect, useState, type ReactNode } from "react";
 
 import Image from "next/image";
-import Link from "next/link";
 
 import {
-  Star,
-  Award,
-  Users,
-  ArrowRight,
   Briefcase,
-  Mail,               
-  GraduationCap,  
-   Phone,
- 
-    
+  Mail,
+  GraduationCap,
+  Phone,
 } from "lucide-react";
 
 const teachers = Array.from({ length: 10 }, (_, i) => ({
   id: i + 1,
 
- name: [
-  "Bhagwati Prasad",
-  "Devki Nandan Sharma",
-  "Krishna Murari Upadhyay",
-  "Vineet Kumar",
-  "Megh Shyam",
-  "Rakesh Kumar",
-  "Sandeep Kumar",
-  "Vineet Sharma",
-  "Vikram Babu",
-  "Shivam Varshney",
-  "Dharmvir Sharma",
-][i],
+  name: [
+    "Bhagwati Prasad",
+    "Devki Nandan Sharma",
+    "Krishna Murari Upadhyay",
+    "Vineet Kumar",
+    "Megh Shyam",
+    "Rakesh Kumar",
+    "Sandeep Kumar",
+    "Vineet Sharma",
+    "Vikram Babu",
+    "Shivam Varshney",
+    "Dharmvir Sharma",
+  ][i],
 
- role: [
-  "Principal",
-  "Vice-Principal",
-  "Lecturer - Mathematics",
-  "Lecturer - Chemistry",
-  "Lecturer - English",
-  "Lecturer - History",
-  "Lecturer - Physics",
-  "Lecturer - English",
-  "Lecturer - Hindi",
-  "Lecturer - Biology",
-  "Assistant Teacher - Science",
-][i],
+  role: [
+    "Principal",
+    "Vice-Principal",
+    "Lecturer - Mathematics",
+    "Lecturer - Chemistry",
+    "Lecturer - English",
+    "Lecturer - History",
+    "Lecturer - Physics",
+    "Lecturer - English",
+    "Lecturer - Hindi",
+    "Lecturer - Biology",
+    "Assistant Teacher - Science",
+  ][i],
 
-image: [
-  "/teachers/bhagwati-prasad.png",
-  "/teachers/devki-nandan-sharma.jpeg",
-  "/teachers/krishna-murari.jpeg",
-  "/teachers/vineet-kumar.jpeg",
-  "/teachers/megh-shyam.jpeg",
-  "/teachers/rakesh-kumar.jpeg",
-  "/teachers/sandeep-kumar.jpeg",
-  "/teachers/vineet-sharma.jpeg",
-  "/teachers/vikram-babu.jpeg",
-  "/teachers/shivam-varshney.jpeg",
-  "/teachers/SCHOOL.jpg",
-][i],
+  image: [
+    "/teachers/bhagwati-prasad.png",
+    "/teachers/devki-nandan-sharma.jpeg",
+    "/teachers/krishna-murari.jpeg",
+    "/teachers/vineet-kumar.jpeg",
+    "/teachers/megh-shyam.jpeg",
+    "/teachers/rakesh-kumar.jpeg",
+    "/teachers/sandeep-kumar.jpeg",
+    "/teachers/vineet-sharma.jpeg",
+    "/teachers/vikram-babu.jpeg",
+    "/teachers/shivam-varshney.jpeg",
+    "/teachers/SCHOOL.jpg",
+  ][i],
 
   experience: `${(i % 5) + 2}+ Years`,
   students: "100+",
   projects: "120+",
   rating: "4.9",
 
-  skills: [
-    "Next.js",
-    "React",
-    "Motion",
-    "Editing",
-  ],
+  email: [
+    "bhagwati@example.com",
+    "dnsharma779@gmail.com",
+    "krishnamurari8532@gmail.com",
+    "vineetupadhyay2014@gmail.com",
+    "sharmameghshyam6@gmail.com",
+    "sandeepksharma4243@gmail.com",
+    "vineetsharma1600@gmail.com",
+    "vikrambabu101271@gmail.com",
+    "mth.shivam20@gmail.com",
+    "dharmvirsharma15@gmail.com",
+  ][i],
 
-email: [
-  "bhagwati@example.com",
-  "dnsharma779@gmail.com",
-  "krishnamurari8532@gmail.com",
-  "vineetupadhyay2014@gmail.com",
-  "sharmameghshyam6@gmail.com",
-  "glpathak779@gmail.com",
-  "sandeepksharma4243@gmail.com",
-  "vineetsharma1600@gmail.com",
-  "vikrambabu101271@gmail.com",
-  "mth.shivam20@gmail.com",
-  "dharmvirsharma15@gmail.com",
-][i],
-
- degree: [
-  "M.A. (Sanskrit), L.T.",
-  "M.A., I.G.D. (Bombay)",
-  "M.Sc. (Mathematics), B.Ed.",
-  "M.Sc. (Chemistry), B.Ed.",
-  "M.A. (English), B.Ed.",
-  "M.A., B.Ed.",
-  "M.Sc. (Physics), B.Ed.",
-  "M.A., B.Ed.",
-  "M.A., B.Ed.",
-  "M.Sc. (Biology), B.Ed.",
-  "B.Sc., B.Ed.",
-][i],
-}));
-
+  degree: [
+    "M.A. (Sanskrit), L.T.",
+    "M.A., I.G.D. (Bombay)",
+    "M.Sc. (Mathematics), B.Ed.",
+    "M.Sc. (Chemistry), B.Ed.",
+    "M.A. (English), B.Ed.",
+    "M.A., B.Ed.",
+    "M.Sc. (Physics), B.Ed.",
+    "M.A., B.Ed.",
+    "M.A., B.Ed.",
+    "M.Sc. (Biology), B.Ed.",
+    "B.Sc., B.Ed.",
+  ][i]}));
 
 export default function Teachers() {
   const [databaseTeachers, setDatabaseTeachers] = useState(teachers);
@@ -185,36 +168,34 @@ export default function Teachers() {
           absolute
           top-0
           left-1/2
-  
+
           -translate-x-1/2
-  
+
           w-[min(800px,100%)]
           h-[800px]
-  
+
           rounded-full
-  
           bg-gradient-to-r
           from-blue-700
           via-blue-500
           to-cyan-400
-  
+
           opacity-10
           blur-[180px]
           "
         />
-  
+
         {/* HERO */}
-   
+
   <section
     className="
     relative
-  
     overflow-hidden
-  
+
     py-28
     "
   >
-  
+
     {/* Background Image */}
     <div
       className="
@@ -232,23 +213,23 @@ export default function Teachers() {
         opacity-30
         "
       />
-  
+
       {/* Orange Layer */}
       <div
         className="
         absolute
         inset-0
-  
+
         bg-[#FF4500]/70
         "
       />
-  
+
       {/* Blue Gradient Mix */}
       <div
         className="
         absolute
         inset-0
-  
+
         bg-gradient-to-r
         from-blue-950/80
         via-blue-900/40
@@ -256,167 +237,95 @@ export default function Teachers() {
         "
       />
     </div>
-  
+
     <div
       className="
       relative
-  
       max-w-[1450px]
       mx-auto
-  
+
       px-6
       lg:px-10
       "
     >
-  
+
+
+
       <div
         className="
         grid
         gap-16
-  
+
         lg:grid-cols-2
         items-center
         "
       >
-  
+
+
+
         {/* LEFT */}
         <div className="text-white">
-  
+
           <span
             className="
             inline-flex
-  
+
             px-6
             py-2
-  
+
             rounded-full
-  
+
             bg-white/15
             backdrop-blur
             "
           >
             ABOUT OUR TEACHERS
           </span>
-  
+
           <h1
             className="
             mt-8
-  
+
             text-3xl
             lg:text-6xl
-  
+
             font-black'
-  
+
             leading-tight
             "
           >
-           
+
             <span className="text-[#B70F17]">
               {" "} Building Future
             </span>
-  
+
             <br />
-  
+
             Through Education
           </h1>
-  
-      
+
+
+
         </div>
-  
-        {/* RIGHT IMAGE FIX */}
-        <div
-          className="
-          relative
-  
-          flex
-          justify-center
-          "
-        >
-  
-          <div
-            className="
-            relative
-  
-            w-full
-            max-w-[560px]
-  
-            p-[8px]
-  
-            rounded-[40px]
-  
-            bg-gradient-to-r
-           from-[#B60F17]
-        via-[#FF6A00]
-        to-[#F8F000]
-  
-            shadow-[0_40px_120px_rgba(0,0,0,.3)]
-            "
-          >
-  
-            <div
-              className="
-              relative
-  
-              w-full
-  
-              h-[280px]
-              sm:h-[340px]
-              md:h-[420px]
-  
-              rounded-[34px]
-  
-              overflow-hidden
-              "
-            >
-  
-              <Image
-                src="/teachers/SCHOOL.jpg"
-                alt="about"
-  
-                fill
-  
-                sizes="
-                (max-width:768px) 100vw,
-                560px
-                "
-  
-                className="
-                object-cover
-                "
-              />
-  
-              <div
-                className="
-                absolute
-                inset-0
-  
-                bg-[#FF4500]/20
-                "
-              />
-  
-            </div>
-  
-          </div>
-  
-        </div>
-  
+
+
+
       </div>
-  
+
     </div>
-  
+
   </section>
 
 {/*  founder about  section */}
 <section
   className="
   relative
-
   overflow-hidden
-
   py-28
 
   bg-white
   "
+
 >
 
   {/* Background Glow */}
@@ -434,9 +343,9 @@ export default function Teachers() {
     rounded-full
 
     bg-gradient-to-r
-    from-[#B60F17]
-        via-[#FF6A00]
-        to-[#F8F000]
+   from-[#B60F17]
+    via-[#FF6A00]
+    to-[#F8F000]
 
 
     opacity-10
@@ -448,7 +357,6 @@ export default function Teachers() {
   <div
     className="
     relative
-
     max-w-[1450px]
     mx-auto
 
@@ -462,6 +370,8 @@ export default function Teachers() {
     "
   >
 
+
+
     {/* LEFT IMAGE */}
     <div
       className="
@@ -471,6 +381,8 @@ export default function Teachers() {
       justify-center
       "
     >
+
+
 
       {/* Gradient Border */}
       <div
@@ -483,15 +395,16 @@ export default function Teachers() {
 
         bg-gradient-to-b
        from-[#B60F17]
-        via-[#FF6A00]
-        to-[#F8F000]
+       via-[#FF6A00]
+       to-[#F8F000]
         "
       >
+
+
 
         <div
           className="
           relative
-
           overflow-hidden
 
           rounded-[32px]
@@ -503,6 +416,8 @@ export default function Teachers() {
           sm:h-[600px]
           "
         >
+
+
 
           <img
             src="/aboutimages/arun-uncle.png"
@@ -527,7 +442,6 @@ export default function Teachers() {
       <div
         className="
         absolute
-
         right-0
         bottom-[-20px]
 
@@ -542,9 +456,11 @@ export default function Teachers() {
 
         shadow-2xl
         border-4
-border-[#F8F400]
+        border-[#F8F400]
         "
       >
+
+
 
         <h3
           className="
@@ -570,9 +486,10 @@ border-[#F8F400]
 
     </div>
 
-
     {/* RIGHT CONTENT */}
     <div>
+
+
 
       <span
         className="
@@ -582,15 +499,13 @@ border-[#F8F400]
         py-2
 
         rounded-full
- 
 
     bg-[#F8F400]
- text-[#B70F17] 
+ text-[#B70F17]
         "
       >
         OUR FOUNDER
       </span>
-
 
       <h2
         className="
@@ -612,6 +527,7 @@ border-[#F8F400]
         </span>
 
       </h2>
+
 
 
       <div
@@ -643,7 +559,6 @@ border-[#F8F400]
       >
        Arun Kumar Bansal who is known as founder of Computer Astrology in India. He is born and brought up in Delhi. From the very beginning he had keen interest in Astrology and Vedic sciences. Besides topping in M.Sc. in Physics from Delhi University, he also topped in M.Phil and did research in computer science from Jawahar Lal Nehru University, Delhi.
       </p>
-
 
      <div className="mt-6 space-y-8">
   {[
@@ -703,6 +618,7 @@ border-[#F8F400]
   py-28
   bg-white
   "
+
 >
 
   {/* Background Glow */}
@@ -724,6 +640,7 @@ border-[#F8F400]
         to-[#F8F000]
 
     opacity-10
+
     blur-[180px]
     "
   />
@@ -731,7 +648,6 @@ border-[#F8F400]
   <div
     className="
     relative
-
     max-w-[1450px]
     mx-auto
 
@@ -744,9 +660,14 @@ border-[#F8F400]
     items-center
     "
   >
-   
+
+
+
     {/* LEFT CONTENT */}
+
     <div>
+
+
 
       <span
         className="
@@ -851,120 +772,11 @@ border-[#F8F400]
         </div>
       </div>
     );
-  })}
+  }))
 </div>
 
     </div>
 
-
-    {/* RIGHT IMAGE */}
-    <div
-      className="
-      relative
-
-      flex
-      justify-center
-      "
-    >
-
-      <div
-        className="
-        relative
-
-        p-[6px]
-
-        rounded-[36px]
-
-        bg-gradient-to-b
-         from-[#B60F17]
-        via-[#FF6A00]
-        to-[#F8F000]
-        "
-      >
-
-        <div
-          className="
-          relative
-
-          overflow-hidden
-
-          rounded-[32px]
-
-          w-[min(320px,calc(100vw-5rem))]
-          sm:w-[430px]
-
-          h-[450px]
-          sm:h-[600px]
-          "
-        >
-
-          <img
-            src="/aboutimages/nkbansal1.png"
-            alt="Founder"
-
-            className="
-            w-full
-            h-full
-
-            object-cover
-
-            hover:scale-105
-
-            duration-700
-            "
-          />
-
-        </div>
-
-      </div>
-
-
-      {/* Name Badge */}
-      <div
-        className="
-        absolute
-
-        left-0
-        bottom-[-20px]
-
-        rounded-[28px]
-
-        px-8
-        py-7
-
-        text-white
-
-        bg-[#B70F17]
-
-        shadow-2xl
-        border-4
-border-[#F8F400]
-        "
-      >
-
-        <h3
-          className="
-          text-3xl
-
-          font-black
-          "
-        >
-          NK Bansal
-        </h3>
-
-        <p
-          className="
-          mt-2
-
-          text-white/90
-          "
-        >
-          President TulsiDas Charity Org
-        </p>
-
-      </div>
-
-    </div>
 
   </div>
 
@@ -978,9 +790,10 @@ border-[#F8F400]
 
 
 
+
+
       {/* TEACHERS */}
 
-   
 
 <section
   className="
@@ -991,7 +804,8 @@ border-[#F8F400]
   from-orange-50
   via-blue-50
   to-cyan-50
-"
+  "
+
 >
 
 <div className="max-w-[1250px] mx-auto">
@@ -1029,9 +843,9 @@ border-[#F8F400]
         "
       >
         Meet Our
-        
 
-        
+
+
 
         <span className="text-[#B70F17]">
           {" "}Mentors
@@ -1057,6 +871,7 @@ lg:grid-cols-4
 
 gap-7
 "
+
 >
 
 {databaseTeachers.map((teacher) => (
@@ -1092,8 +907,8 @@ gap-7
         from-[#B60F17]
         via-[#FF6A00]
         to-[#F8F000]
-      "
-    />
+        "
+      />
 
     {/* Image */}
     <div
@@ -1105,12 +920,13 @@ gap-7
         overflow-hidden
         rounded-2xl
         bg-gray-100
-      "
+        "
     >
       <Image
         src={teacher.image}
         alt={teacher.name}
         fill
+
         className="
           object-cover
           transition-transform
@@ -1156,7 +972,7 @@ gap-7
         gap-2
         text-sm
         text-gray-600
-      "
+        "
     >
       <GraduationCap className="h-4 w-4 text-[#B60F17]" />
       <span>{teacher.degree}</span>
@@ -1172,7 +988,7 @@ gap-7
         gap-2
         text-xs
         text-gray-500
-      "
+        "
     >
       <Mail className="h-4 w-4 shrink-0 text-[#B60F17]" />
       <span className="break-all">{teacher.email}</span>
@@ -1182,7 +998,10 @@ gap-7
 
 </div>
 
+</div>
+
 {/* our support staf ********************************  */}
+
 
 {/* heading */}
 
@@ -1199,9 +1018,8 @@ gap-7
         "
       >
          Our Support
-        
 
-        
+
 
         <span className="text-[#B70F17]">
           {" "}Staff
@@ -1216,7 +1034,7 @@ Medical & Support Staff Layout
 </div>
 
 {/* our support staf cards ******************************************* */}
- 
+
 <div
   className="
     grid
@@ -1245,8 +1063,8 @@ Medical & Support Staff Layout
         duration-300
         hover:-translate-y-1
         hover:shadow-lg
-      "
-    >
+        "
+      >
       {/* Left Theme Line */}
       <div
         className="
@@ -1260,8 +1078,8 @@ Medical & Support Staff Layout
           from-[#B60F17]
           via-[#FF6A00]
           to-[#F8F000]
-        "
-      />
+          "
+        />
 
       {/* Image */}
       <div
@@ -1273,8 +1091,8 @@ Medical & Support Staff Layout
           overflow-hidden
           rounded-2xl
           bg-gray-100
-        "
-      >
+          "
+        >
         <Image
           src={staff.image}
           alt={staff.name}
@@ -1295,8 +1113,8 @@ Medical & Support Staff Layout
           text-lg
           font-bold
           text-gray-900
-        "
-      >
+          "
+        >
         {staff.name}
       </h3>
 
@@ -1307,13 +1125,14 @@ Medical & Support Staff Layout
           text-sm
           font-semibold
           text-[#B60F17]
-        "
-      >
+          "
+        >
         {staff.role}
       </p>
 
       {/* Divider */}
       <div className="mx-auto my-4 h-px w-16 bg-gray-200" />
+
 
       {/* Phone */}
       <div
@@ -1324,8 +1143,8 @@ Medical & Support Staff Layout
           gap-2
           text-sm
           text-gray-600
-        "
-      >
+          "
+        >
         <Phone className="h-4 w-4 text-[#B60F17]"/>
 
         <span>
@@ -1364,7 +1183,6 @@ Medical & Support Staff Layout
     </main>
   );
 }
-
 function Stat({
   icon,
   value,

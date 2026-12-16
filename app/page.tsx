@@ -20,7 +20,7 @@ export default function Home() {
     <main className="relative min-h-screen overflow-hidden">
       
       {/* Background */}
-      <div className="fixed inset-0 -z-10 overflow-hidden">
+      <div className="fixed inset-0 -z-10 overflow-hidden bg-mesh">
         <div className="bg-blob bg-blob1"></div>
         <div className="bg-blob bg-blob2"></div>
         <div className="bg-blob bg-blob3"></div>

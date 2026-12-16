@@ -271,12 +271,16 @@ export default function ResultCard({
             />
             <SummaryField label="Conduct" value="Good" />
           </div>
+          <div className="px-3 py-2 border-t border-gray-400 flex items-center justify-between text-xs font-semibold">
+            <span>Attendance</span>
+            <span className="flex-1 mx-4 border-b border-dotted border-gray-400"></span>
+            <span>75%</span>
+          </div>
         </section>
 
         <footer className="result-report__signatures">
-          <div>Class Teacher’s Signature</div>
-          <div>Examiner’s Signature</div>
-          <div>Principal’s Signature</div>
+          <div>Exam Controller</div>
+          <div>Principal</div>
         </footer>
       </article>
     </div>

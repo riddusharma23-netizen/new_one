@@ -516,70 +516,71 @@ body {
   overflow-x: hidden;
 }
 
-/* GLOW */
-
 .bg-blob {
   position: absolute;
-
-  width: 550px;
-
-  height: 550px;
-
+  width: 600px;
+  height: 600px;
   border-radius: 50%;
-
   filter: blur(120px);
+  animation: moveBlob 20s ease infinite alternate;
+  mix-blend-mode: soft-light;
+}
 
-  animation: moveBlob 12s ease infinite alternate;
+.bg-mesh {
+  position: fixed;
+  inset: 0;
+  z-index: -10;
+  background-color: #fffaf7;
+  background-image:
+    radial-gradient(at 0% 0%, rgba(216, 93, 0, 0.15) 0px, transparent 50%),
+    radial-gradient(at 100% 0%, rgba(7, 47, 96, 0.1) 0px, transparent 50%),
+    radial-gradient(at 100% 100%, rgba(159, 31, 18, 0.1) 0px, transparent 50%),
+    radial-gradient(at 0% 100%, rgba(244, 193, 90, 0.1) 0px, transparent 50%);
+  filter: blur(40px);
+  animation: mesh 15s ease infinite alternate;
+}
+
+@keyframes mesh {
+  0% { transform: scale(1) translate(0, 0); }
+  50% { transform: scale(1.1) translate(2%, 2%); }
+  100% { transform: scale(1) translate(0, 0); }
 }
 
 .bg-blob1 {
   background: #d85d00;
-
-  top: -120px;
-
-  left: -100px;
-
-  opacity: 0.18;
+  top: -10%;
+  left: -10%;
+  opacity: 0.25;
+  animation-duration: 25s;
 }
 
 .bg-blob2 {
   background: #072f60;
-
-  right: -100px;
-
+  right: -5%;
   top: 20%;
-
-  opacity: 0.16;
+  opacity: 0.2;
+  animation-duration: 30s;
 }
 
 .bg-blob3 {
   background: #9f1f12;
-
-  left: 30%;
-
-  bottom: -100px;
-
-  opacity: 0.15;
+  left: 20%;
+  bottom: -10%;
+  opacity: 0.18;
+  animation-duration: 28s;
 }
 
 /* PARTICLES */
-
 .particle {
   position: absolute;
-
   bottom: -20px;
-
-  width: 8px;
-
-  height: 8px;
-
+  width: 4px;
+  height: 4px;
   border-radius: 50%;
-
   background: #d85d00;
-
-  opacity: 0.5;
-
-  animation: floatParticle 12s linear infinite;
+  opacity: 0.3;
+  animation: floatParticle 15s linear infinite;
+  pointer-events: none;
 }
 
 .particle:nth-child(even) {
@@ -1307,11 +1308,13 @@ body {
 
 .result-report__signatures {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 24px;
-  margin-top: 34px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 120px;
+  margin-top: 45px;
   text-align: center;
-  font-size: 11px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #1f2937;
 }
 
 .result-report__signatures div {
