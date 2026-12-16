@@ -61,7 +61,7 @@ function Dropdown({
           type="button"
           disabled={disabled}
           onClick={() => setOpen((o) => !o)}
-          className="flex h-12 w-full items-center justify-between rounded-xl border border-slate-300 bg-slate-50/70 px-3.5 text-sm font-semibold text-slate-900 outline-none transition hover:border-slate-400 focus:border-[#B60F17] focus:bg-white focus:ring-2 focus:ring-[#B60F17]/15 disabled:opacity-60"
+          className="flex h-12 w-full items-center justify-between rounded-xl border border-slate-300 bg-white/60 backdrop-blur-sm px-3.5 text-sm font-semibold text-slate-900 outline-none transition hover:border-slate-400 focus:border-[#B60F17] focus:bg-white focus:ring-2 focus:ring-[#B60F17]/15 disabled:opacity-60 shadow-sm"
         >
           <span className={value ? "text-slate-900" : "font-normal text-slate-400"}>
             {value ? (formatOption ? formatOption(value) : value) : placeholder}
@@ -252,7 +252,7 @@ export default function ResultSearch({ onResult }: ResultSearchProps) {
                   value={form.studentName}
                   onChange={(e) => update("studentName", e.target.value)}
                   placeholder="Enter student's full name"
-                  className="h-12 w-full rounded-xl border border-slate-300 bg-slate-50/70 px-3.5 text-sm font-semibold text-slate-900 placeholder:font-normal placeholder:text-slate-400 outline-none transition hover:border-slate-400 focus:border-[#B60F17] focus:bg-white focus:ring-2 focus:ring-[#B60F17]/15"
+                  className="h-12 w-full rounded-xl border border-slate-300 bg-white/60 backdrop-blur-sm px-3.5 text-sm font-semibold text-slate-900 placeholder:font-normal placeholder:text-slate-400 outline-none transition hover:border-slate-400 focus:border-[#B60F17] focus:bg-white focus:ring-2 focus:ring-[#B60F17]/15 shadow-sm"
                 />
               </div>
             </div>
@@ -265,7 +265,7 @@ export default function ResultSearch({ onResult }: ResultSearchProps) {
                 value={form.rollNo}
                 onChange={(e) => update("rollNo", e.target.value)}
                 placeholder="e.g. 101"
-                className="h-12 w-full rounded-xl border border-slate-300 bg-slate-50/70 px-3.5 text-sm font-semibold text-slate-900 placeholder:font-normal placeholder:text-slate-400 outline-none transition hover:border-slate-400 focus:border-[#B60F17] focus:bg-white focus:ring-2 focus:ring-[#B60F17]/15"
+                className="h-12 w-full rounded-xl border border-slate-300 bg-white/60 backdrop-blur-sm px-3.5 text-sm font-semibold text-slate-900 placeholder:font-normal placeholder:text-slate-400 outline-none transition hover:border-slate-400 focus:border-[#B60F17] focus:bg-white focus:ring-2 focus:ring-[#B60F17]/15 shadow-sm"
               />
             </div>
           </div>
