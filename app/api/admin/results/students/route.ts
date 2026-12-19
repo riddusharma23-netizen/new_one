@@ -6,12 +6,17 @@ import {
   EXAMS,
   calculateStudentResult,
   cleanText,
+  getEffectiveConfigForStudent,
+  inferClass11Stream,
   normalizeName,
+  normalizeSessionValue,
   parseDobValue,
   type Exam,
 } from "@/lib/results";
 import {
   SESSION_REGEX,
+  ensureClassConfigExists,
+  ensureResultsSchema,
   ensureSessionExists,
   getResultSettings,
   getStudentDetail,
@@ -26,9 +31,11 @@ export async function POST(request: Request) {
   if (!session) return fail(error ?? "Authentication required", 401);
 
   try {
+    await ensureResultsSchema();
     const body = (await request.json()) as {
       session?: string;
       class_no?: number;
+      stream?: string | null;
       roll_no?: number;
       register_no?: string | null;
       name?: string;
@@ -38,13 +45,13 @@ export async function POST(request: Request) {
       marks?: Partial<Record<Exam, Record<string, unknown>>>;
     };
 
-    const resultSession = cleanText(body.session);
+    const resultSession = normalizeSessionValue(body.session) ?? "";
     const classNo = Number(body.class_no);
     const rollNo = Number(body.roll_no);
     const name = cleanText(body.name);
 
-    if (!SESSION_REGEX.test(resultSession) || !Number.isInteger(classNo) || classNo <= 0) {
-      return fail("Valid session and class are required.");
+    if (!SESSION_REGEX.test(resultSession) || !Number.isInteger(classNo) || classNo <= 0 || classNo > 12) {
+      return fail("Valid session (YYYY-YY) and class (1-12) are required.");
     }
     if (!Number.isInteger(rollNo) || rollNo <= 0) {
       return fail("Roll No. must be a positive whole number.");
@@ -64,13 +71,24 @@ export async function POST(request: Request) {
       return fail(`Class ${classNo} is not configured.`);
     }
 
-    const { marks, errors } = validateManualMarksInput(body.marks, config);
+    const resolvedStream =
+      classNo === 11 ? inferClass11Stream(undefined, body.stream) : null;
+    const effectiveConfig =
+      classNo === 11
+        ? getEffectiveConfigForStudent(11, config, resolvedStream)
+        : config;
+
+    const { marks, errors } = validateManualMarksInput(
+      body.marks,
+      effectiveConfig,
+      classNo
+    );
     if (errors.length > 0) {
       return fail(errors[0]);
     }
 
     const settings = await getResultSettings();
-    const calc = calculateStudentResult(marks, config, settings);
+    const calc = calculateStudentResult(marks, effectiveConfig, settings);
 
     const pool = getPool();
     const con = await pool.getConnection();
@@ -79,6 +97,7 @@ export async function POST(request: Request) {
     try {
       await con.beginTransaction();
       await ensureSessionExists(con, resultSession);
+      await ensureClassConfigExists(con, classNo);
 
       const [existingStudent] = await con.execute(
         "SELECT id FROM result_students WHERE session = ? AND class_no = ? AND roll_no = ? LIMIT 1",
@@ -103,14 +122,15 @@ export async function POST(request: Request) {
 
       const [insertRes] = await con.execute(
         `INSERT INTO result_students (
-           batch_id, session, class_no, roll_no, register_no, name, name_normalized,
+           batch_id, session, class_no, stream, roll_no, register_no, name, name_normalized,
            father_name, mother_name, dob, monthly_total, half_yearly_total, annual_total,
            grand_total, percentage, result
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           batchId,
           resultSession,
           classNo,
+          resolvedStream,
           rollNo,
           cleanText(body.register_no) || null,
           name,
@@ -130,14 +150,26 @@ export async function POST(request: Request) {
       studentId = (insertRes as ResultSetHeader).insertId;
 
       for (const exam of EXAMS) {
-        for (const subject of config) {
+        if (classNo === 11 && exam === "monthly") continue;
+        for (const subject of effectiveConfig) {
           const mark = marks[exam][subject.subject_key] ?? {
             marks: null,
             is_absent: false,
+            practical_marks: null,
+            is_practical_absent: false,
           };
           await con.execute(
-            "INSERT INTO result_marks (student_id, exam_type, subject_key, marks, is_absent) VALUES (?, ?, ?, ?, ?)",
-            [studentId, exam, subject.subject_key, mark.marks, mark.is_absent ? 1 : 0]
+            `INSERT INTO result_marks (student_id, exam_type, subject_key, marks, is_absent, practical_marks, is_practical_absent)
+             VALUES (?, ?, ?, ?, ?, ?, ?)`,
+            [
+              studentId,
+              exam,
+              subject.subject_key,
+              mark.marks,
+              mark.is_absent ? 1 : 0,
+              mark.practical_marks ?? null,
+              mark.is_practical_absent ? 1 : 0,
+            ]
           );
         }
       }

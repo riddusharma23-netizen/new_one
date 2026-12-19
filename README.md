@@ -15,14 +15,13 @@ Open `http://localhost:3000`.
 ## MySQL setup with XAMPP
 
 1. Start Apache and MySQL from the XAMPP Control Panel.
-2. Import `database/schema.sql` and then `database/seed.sql` using phpMyAdmin, or run:
+2. Import `database/full_database.sql` using phpMyAdmin, or run:
 
 ```bash
-mysql -u root < database/schema.sql
-mysql -u root < database/seed.sql
+mysql -u root < database/full_database.sql
 ```
 
-The included `.env.example` uses XAMPP's default MySQL host, port, and root user with no password. Copy it to `.env` and adjust it if your XAMPP MySQL settings differ. The database name is `cdic`.
+The included `.env.example` uses XAMPP's default MySQL host, port, and root user with no password. Copy it to `.env` and adjust it if your XAMPP MySQL settings differ. The database name is `cdic`. This single SQL file contains the complete schema, safe idempotent upgrades, default configuration, and initial seed data.
 
 The timetable schema is upgraded automatically when the timetable APIs run. Existing assignments default to Theory Class; practical assignments are stored in the same versioned timetable and are included when a version is published.
 
@@ -38,12 +37,11 @@ The results feature uses the existing MySQL database and one normalized schema m
 - `result_marks` stores each subject mark by exam and cascades with its student record.
 - `result_subject_config` and `result_settings` hold subject maxima and calculation rules.
 
-The relationships and seed configuration for Classes 6–8 are documented in
-`database/migrations/20261207_results_batches.sql`. Apply `database/schema.sql`
-first, then apply that single results migration to an existing database:
+All result tables and subject configurations for Classes 1–12 are included directly in
+`database/full_database.sql`. Import or re-run that single SQL file to apply them safely:
 
 ```bash
-mysql -u root cdic < database/migrations/20261207_results_batches.sql
+mysql -u root < database/full_database.sql
 ```
 
 Use the existing `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD` (or `DB_PASS`),
@@ -88,8 +86,8 @@ published:
 ```
 
 `GET /api/results` remains as a legacy lookup endpoint backed by the older
-results tables; the current public results form does not use it. The demo
-lookup row in `database/seed.sql` applies to that legacy endpoint.
+results tables; the current public results form does not use it. Sample legacy
+lookup rows are commented in `database/full_database.sql`.
 
 Example request to the current endpoint from PowerShell:
 
@@ -99,7 +97,7 @@ curl.exe -X POST "http://localhost:3000/api/results/check" `
   -d '{\"studentName\":\"Demo Student\",\"rollNo\":\"601\",\"class\":\"6\",\"session\":\"2025-26\"}'
 ```
 
-The demo lookup row is added by `database/seed.sql`.
+Sample result inserts can be uncommented in `database/full_database.sql` if needed for testing.
 
 The result page follows the supplied A4 school report-card format. **Download Result PDF** opens the browser print dialog; choose **Save as PDF** to download the one-page portrait report.
 

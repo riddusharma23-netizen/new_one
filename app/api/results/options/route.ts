@@ -14,10 +14,12 @@ export async function GET() {
     session: r.session,
     class_no: Number(r.class_no),
   }));
+  const publishedClasses = [...new Set(batches.map((r) => r.class_no))].sort((a, b) => a - b);
 
   return ok({
     sessions: [...new Set(batches.map((r) => r.session))],
-    classes,
+    classes: publishedClasses.length > 0 ? publishedClasses : classes,
+    allClasses: classes,
     batches,
   });
 }

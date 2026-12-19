@@ -1,6 +1,9 @@
 "use client";
 
+import { useEffect } from "react";
 import { Download, RotateCcw } from "lucide-react";
+import Class9Marksheet from "./Class9Marksheet";
+import Class11Marksheet from "./Class11Marksheet";
 import type { ExamSummary, ResultData, ResultSubject, SubjectMarks } from "./types";
 
 const SUBJECT_LABELS: Record<string, string> = {
@@ -158,14 +161,34 @@ export default function ResultCard({
   data: ResultData;
   onReset?: () => void;
 }) {
+  const classNum = Number(String(data.class ?? "").replace(/\D/g, ""));
+  const isClass9 = classNum === 9;
+  const isClass11 = classNum === 11;
+  const isLandscape = isClass9 || isClass11;
+  const pageRule = isLandscape
+    ? "@page { size: A4 landscape; margin: 6mm; }"
+    : "@page { size: A4 portrait; margin: 7mm; }";
+
+  // Keep @page orientation synced for both the Download button and Ctrl+P.
+  useEffect(() => {
+    const printStyles = document.createElement("style");
+    printStyles.media = "print";
+    printStyles.dataset.resultPageRule = "true";
+    printStyles.textContent = pageRule;
+    document.head.appendChild(printStyles);
+    return () => {
+      printStyles.remove();
+    };
+  }, [pageRule]);
+
   function downloadResult() {
     const originalTitle = document.title;
     const safeName = data.studentName.trim().replace(/[^a-z0-9]+/gi, "-");
     const printStyles = document.createElement("style");
     printStyles.media = "print";
-    printStyles.textContent = "@page { size: A4 portrait; margin: 7mm; }";
+    printStyles.textContent = pageRule;
     document.head.appendChild(printStyles);
-    document.title = `${safeName}-${data.session}-result`;
+    document.title = `${safeName}-${data.session}-class-${classNum || data.class}-result`;
     window.addEventListener(
       "afterprint",
       () => {
@@ -199,11 +222,18 @@ export default function ResultCard({
           </button>
         ) : null}
         <p className="w-full text-center sm:w-auto">
-          Choose “Save as PDF” in the print dialog.
+          {isLandscape
+            ? "Choose “Save as PDF” in A4 Landscape mode."
+            : "Choose “Save as PDF” in the print dialog."}
         </p>
       </div>
 
-      <article className="result-report">
+      {isClass9 ? (
+        <Class9Marksheet data={data} />
+      ) : isClass11 ? (
+        <Class11Marksheet data={data} />
+      ) : (
+        <article className="result-report">
         <header className="result-report__header">
           <h1>{data.schoolName || "Smt. Champi Devi Inter College"}</h1>
           <p>Jamon, Aligarh</p>
@@ -282,7 +312,8 @@ export default function ResultCard({
           <div>Exam Controller</div>
           <div>Principal</div>
         </footer>
-      </article>
+        </article>
+      )}
     </div>
   );
 }

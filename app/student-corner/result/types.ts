@@ -4,10 +4,16 @@ export interface SubjectMarks {
   max: number | null;
   obtain: number | null;
   isAbsent?: boolean;
+  theory?: number | null;
+  practical?: number | null;
+  isPracticalAbsent?: boolean;
 }
 
 export interface ResultSubject {
   subject: string;
+  subjectKey?: string;
+  isAggregate?: boolean;
+  hasPractical?: boolean;
   monthly: SubjectMarks;
   halfYearly: SubjectMarks;
   annual: SubjectMarks;
@@ -27,6 +33,7 @@ export interface ResultData {
   registrationNo: string;
   dateOfBirth: string | null;
   class: string;
+  stream?: string | null;
   rollNo: string;
   session: string;
   subjects: ResultSubject[];

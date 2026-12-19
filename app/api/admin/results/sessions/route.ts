@@ -1,6 +1,7 @@
 import { fail, ok } from "@/lib/http";
 import { logActivity, requireAdmin } from "@/lib/auth";
 import { execute, queryOne } from "@/lib/db";
+import { normalizeSessionValue } from "@/lib/results";
 import { SESSION_REGEX, getResultSessions } from "@/lib/results-db";
 
 export async function GET() {
@@ -17,7 +18,7 @@ export async function POST(request: Request) {
 
   try {
     const body = (await request.json()) as { name?: string };
-    const name = String(body.name ?? "").trim();
+    const name = normalizeSessionValue(body.name) ?? "";
 
     if (!SESSION_REGEX.test(name)) {
       return fail("Session must match YYYY-YY format (e.g. 2026-27).");

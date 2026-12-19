@@ -1343,43 +1343,72 @@ body {
 }
 
 @media print {
-  body:has(.result-report) .site-shell > *:not(:has(.result-report)) {
+  body:has(:is(.result-report, .marksheet-sheet)) .site-shell > *:not(:has(:is(.result-report, .marksheet-sheet))) {
     display: none !important;
   }
 
-  body:has(.result-report) .result-search-wrap,
-  body:has(.result-report) .result-report__download {
+  body:has(.admin-marksheet-modal) #admin-navigation,
+  body:has(.admin-marksheet-modal) header,
+  body:has(.admin-marksheet-modal) .admin-results-shell {
     display: none !important;
   }
 
-  body:has(.result-report) .site-shell {
+  body:has(.admin-marksheet-modal) > div > div {
+    padding-left: 0 !important;
+  }
+
+  body:has(.admin-marksheet-modal) .admin-marksheet-modal {
+    position: static !important;
+    inset: auto !important;
+    background: white !important;
+    padding: 0 !important;
+    display: block !important;
+  }
+
+  body:has(.admin-marksheet-modal) .admin-marksheet-modal__panel {
+    max-height: none !important;
+    max-width: none !important;
+    width: 100% !important;
+    padding: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    overflow: visible !important;
+  }
+
+  body:has(:is(.result-report, .marksheet-sheet)) .result-search-wrap,
+  body:has(:is(.result-report, .marksheet-sheet)) .result-report__download {
+    display: none !important;
+  }
+
+  body:has(:is(.result-report, .marksheet-sheet)) .site-shell {
     display: block !important;
     min-height: 0 !important;
     overflow: visible !important;
   }
 
-  body:has(.result-report) .route-transition {
+  body:has(:is(.result-report, .marksheet-sheet)) .route-transition {
     min-height: 0 !important;
     animation: none !important;
     transform: none !important;
   }
 
-  body:has(.result-report) .result-page {
+  body:has(:is(.result-report, .marksheet-sheet)) .result-page {
     display: block !important;
     min-height: 0 !important;
     height: auto !important;
     margin: 0 !important;
     padding: 0 !important;
+    overflow: visible !important;
   }
 
-  body:has(.result-report) .result-page > div {
+  body:has(:is(.result-report, .marksheet-sheet)) .result-page > div {
     width: 100% !important;
     max-width: none !important;
     margin: 0 !important;
     padding: 0 !important;
   }
 
-  body:has(.result-report) .result-card-wrap {
+  body:has(:is(.result-report, .marksheet-sheet)) .result-card-wrap {
     margin: 0 !important;
   }
 
@@ -1417,6 +1446,521 @@ body {
   .result-report__tables,
   .result-report__summary,
   .result-report__signatures {
+    break-inside: avoid;
+  }
+}
+
+/* =========================================================
+   Class 9 & Class 11 Official Hindi Marksheets (A4 Landscape)
+   ========================================================= */
+.marksheet-scroll {
+  width: 100%;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+
+.marksheet-sheet {
+  width: 100%;
+  min-width: 860px;
+  max-width: 1060px;
+  margin: 0 auto;
+  background: #ffffff;
+  color: #111827;
+  border: 1.5px solid #111827;
+  font-family: "Nirmala UI", "Noto Sans Devanagari", "Mangal", Arial, sans-serif;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.08);
+}
+
+/* --- Class 9 (Photo 2 format) --- */
+.marksheet-9 {
+  padding: 20px 26px 18px;
+}
+
+.marksheet-9__header {
+  display: grid;
+  grid-template-columns: 84px 1fr 110px;
+  align-items: start;
+  gap: 8px;
+}
+
+.marksheet-9__logo {
+  width: 68px;
+  height: 68px;
+  object-fit: contain;
+}
+
+.marksheet-9__school-title {
+  padding-top: 8px;
+  text-align: center;
+}
+
+.marksheet-9__school-title h1 {
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.25;
+  color: #0f172a;
+}
+
+.marksheet-9__phone {
+  padding-top: 6px;
+  text-align: right;
+  font-size: 13px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.marksheet-9__subtitle {
+  margin-top: 2px;
+  margin-bottom: 14px;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.marksheet-9__subtitle span {
+  display: inline-block;
+  border-bottom: 1.5px solid #0f172a;
+  padding-bottom: 1px;
+}
+
+.marksheet-9__details {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  gap: 18px;
+  margin-bottom: 14px;
+  font-size: 12.5px;
+}
+
+.marksheet-9__details-col {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.marksheet-9__field {
+  display: grid;
+  grid-template-columns: 128px 16px minmax(0, 1fr);
+  align-items: baseline;
+}
+
+.marksheet-9__field span:first-child {
+  font-weight: 600;
+}
+
+.marksheet-9__field strong {
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.marksheet-9__table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 12px;
+}
+
+.marksheet-9__table th,
+.marksheet-9__table td {
+  border: 1px solid #111827;
+  padding: 6px 4px;
+  text-align: center;
+  vertical-align: middle;
+}
+
+.marksheet-9__table thead th {
+  font-weight: 700;
+  color: #0f172a;
+  background: #ffffff;
+}
+
+.marksheet-9__subject {
+  font-weight: 600;
+}
+
+.marksheet-9__total-row th,
+.marksheet-9__total-row td {
+  font-weight: 700;
+}
+
+.marksheet-9__total-obtain {
+  color: #c81e6a !important;
+  font-weight: 800;
+}
+
+.marksheet-9__result-cell {
+  vertical-align: middle !important;
+}
+
+.marksheet-9__result-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+}
+
+.marksheet-9__status {
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.marksheet-9__status--pass {
+  color: #0f172a;
+}
+
+.marksheet-9__status--fail {
+  color: #b91c1c;
+}
+
+.marksheet-9__pct-block {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.marksheet-9__pct-label {
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.marksheet-9__pct-value {
+  font-size: 12.5px;
+  font-weight: 800;
+}
+
+.marksheet-9__signatures {
+  margin-top: 52px;
+  padding: 0 6px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.marksheet-9__sig-line {
+  min-width: 120px;
+  border-top: 1px solid #111827;
+  padding-top: 4px;
+  text-align: center;
+}
+
+.marksheet-9__sig-center {
+  min-width: 110px;
+  padding-top: 4px;
+  text-align: center;
+}
+
+/* --- Class 11 (Photo 1 layout + White School Header) --- */
+.marksheet-11 {
+  padding: 14px 18px 14px;
+}
+
+.marksheet-11__header {
+  display: grid;
+  grid-template-columns: 72px 1fr 100px;
+  align-items: start;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.marksheet-11__logo {
+  width: 58px;
+  height: 58px;
+  object-fit: contain;
+}
+
+.marksheet-11__school-title {
+  text-align: center;
+  padding-top: 2px;
+}
+
+.marksheet-11__school-title h1 {
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.2;
+  color: #0f172a;
+}
+
+.marksheet-11__subtitle {
+  margin-top: 3px;
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.marksheet-11__subtitle span {
+  border-bottom: 1.5px solid #0f172a;
+  padding-bottom: 1px;
+}
+
+.marksheet-11__phone {
+  text-align: right;
+  font-size: 12.5px;
+  font-weight: 700;
+  padding-top: 4px;
+}
+
+.marksheet-11__student-info {
+  border: 1px solid #111827;
+  border-bottom: 0;
+  padding: 6px 10px;
+  background: #fafafa;
+  font-size: 11.5px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.marksheet-11__info-row {
+  display: grid;
+  gap: 10px;
+}
+
+.marksheet-11__info-row--3 {
+  grid-template-columns: 1.2fr 1.1fr 1fr;
+}
+
+.marksheet-11__info-row--4 {
+  grid-template-columns: 1.25fr 0.9fr 0.75fr 1fr;
+}
+
+.marksheet-11__info-field {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  min-width: 0;
+}
+
+.marksheet-11__info-field span {
+  flex: 0 0 auto;
+  font-weight: 600;
+  color: #334155;
+}
+
+.marksheet-11__info-field strong {
+  flex: 1;
+  min-width: 0;
+  border-bottom: 1px dotted #64748b;
+  padding-bottom: 1px;
+  font-weight: 700;
+  color: #0f172a;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.marksheet-11__table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 10.5px;
+}
+
+.marksheet-11__table th,
+.marksheet-11__table td {
+  border: 1px solid #111827;
+  padding: 4px 3px;
+  text-align: center;
+  vertical-align: middle;
+}
+
+.marksheet-11__table thead th {
+  font-weight: 700;
+  background: #f1f5f9;
+  color: #0f172a;
+  line-height: 1.25;
+}
+
+.marksheet-11__serial-head {
+  font-size: 9.5px;
+  padding: 4px 2px !important;
+}
+
+.marksheet-11__subject {
+  text-align: left !important;
+  padding-left: 6px !important;
+  font-weight: 600;
+}
+
+.marksheet-11__total-row th,
+.marksheet-11__total-row td {
+  background: #f8fafc;
+  font-weight: 700;
+}
+
+.marksheet-11__total-obtain {
+  color: #b60f17 !important;
+  font-weight: 800;
+}
+
+.marksheet-11__extra-row td {
+  background: #fffbeb;
+}
+
+.marksheet-11__side-panel {
+  vertical-align: top !important;
+  text-align: left !important;
+  padding: 6px 7px !important;
+  background: #ffffff;
+}
+
+.marksheet-11__panel-block {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 10px;
+}
+
+.marksheet-11__panel-item {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px;
+  border-bottom: 1px dotted #94a3b8;
+  padding-bottom: 3px;
+}
+
+.marksheet-11__panel-item--col {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.marksheet-11__panel-label {
+  font-weight: 700;
+  color: #1e293b;
+}
+
+.marksheet-11__panel-val {
+  color: #0f172a;
+}
+
+.marksheet-11__weak-box {
+  margin-top: 2px;
+  padding-top: 2px;
+}
+
+.marksheet-11__weak-title {
+  font-weight: 700;
+  line-height: 1.3;
+  color: #0f172a;
+}
+
+.marksheet-11__weak-list {
+  margin-top: 3px;
+  font-size: 9.5px;
+  color: #334155;
+  line-height: 1.35;
+}
+
+.marksheet-11__result-pill {
+  display: inline-block;
+  border-radius: 4px;
+  padding: 1px 6px;
+  font-size: 10.5px;
+  font-weight: 800;
+}
+
+.marksheet-11__result-pill--pass {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.marksheet-11__result-pill--fail {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.marksheet-11__footer {
+  display: grid;
+  grid-template-columns: 38.5% 33.5% 28%;
+  border: 1px solid #111827;
+  border-top: 0;
+  font-size: 10.5px;
+}
+
+.marksheet-11__sig-list {
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid #111827;
+}
+
+.marksheet-11__sig-row {
+  min-height: 22px;
+  padding: 3px 8px;
+  font-weight: 600;
+  border-bottom: 1px solid #111827;
+  display: flex;
+  align-items: center;
+}
+
+.marksheet-11__sig-row:last-child {
+  border-bottom: 0;
+}
+
+.marksheet-11__remarks-box {
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid #111827;
+}
+
+.marksheet-11__remarks-row {
+  min-height: 22px;
+  padding: 3px 8px;
+  font-size: 9.5px;
+  color: #475569;
+  border-bottom: 1px solid #111827;
+  display: flex;
+  align-items: center;
+}
+
+.marksheet-11__remarks-row:last-child {
+  border-bottom: 0;
+}
+
+.marksheet-11__seal-box {
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  padding: 6px 10px;
+  font-weight: 700;
+}
+
+@media print {
+  .marksheet-scroll {
+    overflow: visible !important;
+    padding: 0 !important;
+  }
+
+  .marksheet-sheet {
+    min-width: 0 !important;
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    box-shadow: none !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  .marksheet-9 {
+    padding: 12mm 14mm 10mm !important;
+  }
+
+  .marksheet-11 {
+    padding: 6mm 8mm !important;
+  }
+
+  .marksheet-9__signatures {
+    margin-top: 38px !important;
+  }
+
+  .marksheet-9,
+  .marksheet-11,
+  .marksheet-9__table,
+  .marksheet-11__table,
+  .marksheet-11__footer {
     break-inside: avoid;
   }
 }

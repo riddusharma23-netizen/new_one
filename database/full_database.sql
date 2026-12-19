@@ -1,18 +1,19 @@
 -- =====================================================================
 -- Smt. Champi Devi Inter College (CDIC)
--- COMPLETE CONSOLIDATED DATABASE SCHEMA & SEED DATA (MySQL 8 / InnoDB)
+-- SINGLE CONSOLIDATED DATABASE FILE (MySQL 8.0+ / InnoDB)
 -- =====================================================================
--- This single file combines:
---   1. Core schema (database/schema.sql)
---   2. Dynamic timetable tables & columns (lib/timetable-schema.ts)
---   3. All SQL migrations (database/migrations/*.sql)
---   4. Essential configuration + development seed data (database/seed.sql)
+-- This is the ONLY SQL file for the entire project, combining:
+--   1. Core schema (auth, settings, academics, timetable, CMS, audit)
+--   2. Timetable v2 tables & columns (versions, groups, assignments)
+--   3. Batched student results system (Classes 1-12 universal proforma)
+--   4. Legacy students/results tables (backward compatibility)
+--   5. Safe idempotent schema upgrades for existing databases
+--   6. Essential configuration & guarded initial seed data
 --
 -- USAGE:
---   - Safe to run on a fresh database.
---   - Every table uses CREATE TABLE IF NOT EXISTS.
---   - Configuration rows use INSERT IGNORE / ON DUPLICATE KEY UPDATE.
---   - Sample / demo data sections are clearly marked with comments.
+--   - Import this single file via phpMyAdmin OR run:
+--       mysql -u root < database/full_database.sql
+--   - Safe to run on a fresh database OR re-run on an existing database.
 -- =====================================================================
 
 CREATE DATABASE IF NOT EXISTS cdic
@@ -563,6 +564,10 @@ CREATE TABLE IF NOT EXISTS result_subject_config (
   monthly_max DECIMAL(6,2) NOT NULL,
   half_yearly_max DECIMAL(6,2) NOT NULL,
   annual_max DECIMAL(6,2) NOT NULL,
+  half_yearly_practical_max DECIMAL(6,2) NOT NULL DEFAULT 0,
+  annual_practical_max DECIMAL(6,2) NOT NULL DEFAULT 0,
+  is_aggregate TINYINT(1) NOT NULL DEFAULT 1,
+  stream VARCHAR(30) NULL,
   PRIMARY KEY (id),
   UNIQUE KEY uq_result_subject (class_no, subject_key),
   KEY idx_result_subject_class (class_no, display_order)
@@ -574,6 +579,7 @@ CREATE TABLE IF NOT EXISTS result_students (
   batch_id INT UNSIGNED NOT NULL,
   session VARCHAR(9) NOT NULL,
   class_no TINYINT UNSIGNED NOT NULL,
+  stream VARCHAR(30) NULL,
   roll_no INT UNSIGNED NOT NULL,
   register_no VARCHAR(30) NULL,
   name VARCHAR(150) NOT NULL,
@@ -606,6 +612,8 @@ CREATE TABLE IF NOT EXISTS result_marks (
   subject_key VARCHAR(40) NOT NULL,
   marks DECIMAL(6,2) NULL,
   is_absent TINYINT(1) NOT NULL DEFAULT 0,
+  practical_marks DECIMAL(6,2) NULL,
+  is_practical_absent TINYINT(1) NOT NULL DEFAULT 0,
   PRIMARY KEY (id),
   UNIQUE KEY uq_result_mark (student_id, exam_type, subject_key),
   CONSTRAINT fk_result_mark_student
@@ -715,7 +723,112 @@ CREATE TABLE IF NOT EXISTS activity_logs (
 
 
 -- =====================================================================
--- SECTION 8: ESSENTIAL CONFIGURATION DATA (SAFE TO RE-RUN)
+-- SECTION 8: SAFE IDEMPOTENT SCHEMA UPGRADES (FOR EXISTING DATABASES)
+-- Safe to re-run; only adds missing columns/indexes and drops obsolete keys.
+-- =====================================================================
+
+-- Teachers timetable metadata columns
+SET @sql = IF((SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'teachers' AND column_name = 'short_name') = 0,
+  'ALTER TABLE teachers ADD COLUMN short_name VARCHAR(40) NULL AFTER name', 'SELECT 1'); PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @sql = IF((SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'teachers' AND column_name = 'teacher_code') = 0,
+  'ALTER TABLE teachers ADD COLUMN teacher_code VARCHAR(40) NULL AFTER short_name', 'SELECT 1'); PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @sql = IF((SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'teachers' AND column_name = 'availability_notes') = 0,
+  'ALTER TABLE teachers ADD COLUMN availability_notes TEXT NULL AFTER bio', 'SELECT 1'); PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+-- Classes columns & obsolete index cleanup
+SET @sql = IF((SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'classes' AND column_name = 'capacity') = 0,
+  'ALTER TABLE classes ADD COLUMN capacity INT UNSIGNED NULL AFTER room', 'SELECT 1'); PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @sql = IF((SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'classes' AND column_name = 'category') = 0,
+  'ALTER TABLE classes ADD COLUMN category VARCHAR(40) NULL AFTER capacity', 'SELECT 1'); PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @sql = IF((SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = 'classes' AND index_name = 'uq_class_section_year') > 0,
+  'ALTER TABLE classes DROP INDEX uq_class_section_year', 'SELECT 1'); PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+-- Subjects column & obsolete index cleanup
+SET @sql = IF((SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'subjects' AND column_name = 'category') = 0,
+  'ALTER TABLE subjects ADD COLUMN category VARCHAR(80) NULL AFTER weekly_periods', 'SELECT 1'); PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @sql = IF((SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = 'subjects' AND index_name = 'uq_subject_code_class') > 0,
+  'ALTER TABLE subjects DROP INDEX uq_subject_code_class', 'SELECT 1'); PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+-- Rooms, time_slots, schedules & schedule_assignments upgrades
+SET @sql = IF((SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'rooms' AND column_name = 'building') = 0,
+  'ALTER TABLE rooms ADD COLUMN building VARCHAR(80) NULL AFTER room_type', 'SELECT 1'); PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @sql = IF((SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'rooms' AND column_name = 'capacity') = 0,
+  'ALTER TABLE rooms ADD COLUMN capacity INT UNSIGNED NULL AFTER building', 'SELECT 1'); PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @sql = IF((SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'time_slots' AND column_name = 'academic_year') = 0,
+  'ALTER TABLE time_slots ADD COLUMN academic_year VARCHAR(20) NULL AFTER id', 'SELECT 1'); PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @sql = IF((SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'schedule_assignments' AND column_name = 'assignment_type') = 0,
+  'ALTER TABLE schedule_assignments ADD COLUMN assignment_type ENUM(''theory'', ''practical'') NOT NULL DEFAULT ''theory'' AFTER subject_id', 'SELECT 1'); PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+ALTER TABLE schedules MODIFY COLUMN day_of_week ENUM('Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday') NOT NULL;
+
+-- Legacy students/results/result_subjects upgrades
+SET @sql = IF((SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'students' AND column_name = 'date_of_birth') = 0,
+  'ALTER TABLE students ADD COLUMN date_of_birth DATE NULL AFTER mother_name', 'SELECT 1'); PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @sql = IF((SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'students' AND column_name = 'registration_no') = 0,
+  'ALTER TABLE students ADD COLUMN registration_no VARCHAR(40) NULL AFTER roll_no', 'SELECT 1'); PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @sql = IF((SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'students' AND column_name = 'normalized_name') = 0,
+  'ALTER TABLE students ADD COLUMN normalized_name VARCHAR(160) NULL AFTER student_name', 'SELECT 1'); PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @sql = IF((SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'students' AND column_name = 'normalized_roll_no') = 0,
+  'ALTER TABLE students ADD COLUMN normalized_roll_no VARCHAR(40) NULL AFTER roll_no', 'SELECT 1'); PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @sql = IF((SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'students' AND column_name = 'normalized_class_label') = 0,
+  'ALTER TABLE students ADD COLUMN normalized_class_label VARCHAR(40) NULL AFTER class_label', 'SELECT 1'); PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @sql = IF((SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'students' AND column_name = 'normalized_session') = 0,
+  'ALTER TABLE students ADD COLUMN normalized_session VARCHAR(20) NULL AFTER session', 'SELECT 1'); PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @sql = IF((SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'students' AND column_name = 'import_source') = 0,
+  'ALTER TABLE students ADD COLUMN import_source VARCHAR(80) NOT NULL DEFAULT ''LEGACY'' AFTER session', 'SELECT 1'); PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @sql = IF((SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'results' AND column_name = 'max_marks') = 0,
+  'ALTER TABLE results ADD COLUMN max_marks INT UNSIGNED NULL AFTER overall_grade', 'SELECT 1'); PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @sql = IF((SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'results' AND column_name = 'obtain_marks') = 0,
+  'ALTER TABLE results ADD COLUMN obtain_marks INT UNSIGNED NULL AFTER max_marks', 'SELECT 1'); PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @sql = IF((SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'results' AND column_name = 'percentage') = 0,
+  'ALTER TABLE results ADD COLUMN percentage DECIMAL(5,2) NULL AFTER obtain_marks', 'SELECT 1'); PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @sql = IF((SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'result_subjects' AND column_name = 'exam_type') = 0,
+  'ALTER TABLE result_subjects ADD COLUMN exam_type ENUM(''MONTHLY'',''HALF_YEARLY'',''ANNUAL'') NOT NULL DEFAULT ''ANNUAL'' AFTER result_id', 'SELECT 1'); PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @sql = IF((SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'result_subjects' AND column_name = 'source_sheet') = 0,
+  'ALTER TABLE result_subjects ADD COLUMN source_sheet VARCHAR(255) NULL AFTER grade', 'SELECT 1'); PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+ALTER TABLE result_subjects MODIFY COLUMN obtain_marks INT NULL DEFAULT NULL;
+
+UPDATE students
+SET normalized_name = LOWER(TRIM(student_name)),
+    normalized_roll_no = LOWER(TRIM(roll_no)),
+    normalized_class_label = LOWER(TRIM(class_label)),
+    normalized_session = LOWER(TRIM(session))
+WHERE normalized_name IS NULL
+   OR normalized_roll_no IS NULL
+   OR normalized_class_label IS NULL
+   OR normalized_session IS NULL;
+
+SET @sql = IF((SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = 'students' AND index_name = 'idx_students_registration_no') = 0,
+  'ALTER TABLE students ADD KEY idx_students_registration_no (registration_no)', 'SELECT 1'); PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @sql = IF((SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = 'students' AND index_name = 'idx_students_result_lookup') = 0,
+  'ALTER TABLE students ADD KEY idx_students_result_lookup (normalized_roll_no, normalized_class_label, normalized_session, normalized_name)', 'SELECT 1'); PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @sql = IF((SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = 'result_subjects' AND index_name = 'idx_result_subjects_exam') = 0,
+  'ALTER TABLE result_subjects ADD KEY idx_result_subjects_exam (result_id, exam_type)', 'SELECT 1'); PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @sql = IF((SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = 'students' AND index_name = 'uq_student_register_class_session') > 0,
+  'ALTER TABLE students DROP INDEX uq_student_register_class_session', 'SELECT 1'); PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @sql = IF((SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = 'students' AND index_name = 'uq_student_roll_session') > 0,
+  'ALTER TABLE students DROP INDEX uq_student_roll_session', 'SELECT 1'); PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @sql = IF((SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = 'students' AND index_name = 'uq_student_roll_class_session_source') = 0,
+  'ALTER TABLE students ADD UNIQUE KEY uq_student_roll_class_session_source (roll_no, class_label, session, import_source)', 'SELECT 1'); PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+-- Class 9 & Class 11 marksheet schema upgrades
+SET @sql = IF((SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'result_subject_config' AND column_name = 'half_yearly_practical_max') = 0,
+  'ALTER TABLE result_subject_config ADD COLUMN half_yearly_practical_max DECIMAL(6,2) NOT NULL DEFAULT 0 AFTER annual_max', 'SELECT 1'); PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @sql = IF((SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'result_subject_config' AND column_name = 'annual_practical_max') = 0,
+  'ALTER TABLE result_subject_config ADD COLUMN annual_practical_max DECIMAL(6,2) NOT NULL DEFAULT 0 AFTER half_yearly_practical_max', 'SELECT 1'); PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @sql = IF((SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'result_subject_config' AND column_name = 'is_aggregate') = 0,
+  'ALTER TABLE result_subject_config ADD COLUMN is_aggregate TINYINT(1) NOT NULL DEFAULT 1 AFTER annual_practical_max', 'SELECT 1'); PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @sql = IF((SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'result_subject_config' AND column_name = 'stream') = 0,
+  'ALTER TABLE result_subject_config ADD COLUMN stream VARCHAR(30) NULL AFTER is_aggregate', 'SELECT 1'); PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @sql = IF((SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'result_students' AND column_name = 'stream') = 0,
+  'ALTER TABLE result_students ADD COLUMN stream VARCHAR(30) NULL AFTER class_no', 'SELECT 1'); PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @sql = IF((SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'result_marks' AND column_name = 'practical_marks') = 0,
+  'ALTER TABLE result_marks ADD COLUMN practical_marks DECIMAL(6,2) NULL AFTER is_absent', 'SELECT 1'); PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @sql = IF((SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'result_marks' AND column_name = 'is_practical_absent') = 0,
+  'ALTER TABLE result_marks ADD COLUMN is_practical_absent TINYINT(1) NOT NULL DEFAULT 0 AFTER practical_marks', 'SELECT 1'); PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+
+-- =====================================================================
+-- SECTION 9: ESSENTIAL CONFIGURATION DATA (SAFE TO RE-RUN)
 -- =====================================================================
 
 -- Default development admin account
@@ -748,11 +861,14 @@ INSERT IGNORE INTO result_settings (setting_key, setting_value) VALUES
   ('min_subject_percentage', NULL),
   ('school_name', 'Smt. Champi Devi Inter College');
 
--- Subject configuration for Classes 6, 7, and 8 (10 subjects each)
+-- Subject configuration for Classes 1-8, 10, 12 (unified 10-subject proforma)
 INSERT IGNORE INTO result_subject_config
   (class_no, subject_key, subject_name, display_order, monthly_max, half_yearly_max, annual_max)
 SELECT c.class_no, s.subject_key, s.subject_name, s.display_order, 20, s.half_max, s.half_max
-FROM (SELECT 6 class_no UNION SELECT 7 UNION SELECT 8) c
+FROM (
+  SELECT 1 class_no UNION SELECT 2 UNION SELECT 3 UNION SELECT 4 UNION SELECT 5 UNION SELECT 6
+  UNION SELECT 7 UNION SELECT 8 UNION SELECT 10 UNION SELECT 12
+) c
 CROSS JOIN (
   SELECT 'hindi'             subject_key, 'Hindi'                         subject_name,  1 display_order, 100 half_max UNION ALL
   SELECT 'mathematics',                   'Mathematics',                                 2,               100          UNION ALL
@@ -766,17 +882,50 @@ CROSS JOIN (
   SELECT 'art',                           'Art',                                        10,                50
 ) s;
 
+-- Class 9 subject configuration (6 subjects: Half-Yearly 70 + Internal Assessment 30 + Annual 70 = 170, Total 1020)
+DELETE FROM result_subject_config
+WHERE class_no = 9
+  AND NOT EXISTS (SELECT 1 FROM result_subject_config r9 WHERE r9.class_no = 9 AND r9.subject_key = 'math_home_science');
+
+INSERT IGNORE INTO result_subject_config
+  (class_no, subject_key, subject_name, display_order, monthly_max, half_yearly_max, annual_max, half_yearly_practical_max, annual_practical_max, is_aggregate, stream)
+VALUES
+  (9, 'hindi',             'हिन्दी',            1, 30, 70, 70, 0, 0, 1, NULL),
+  (9, 'english',           'अंग्रेजी',          2, 30, 70, 70, 0, 0, 1, NULL),
+  (9, 'math_home_science', 'गणित/गृह विज्ञान', 3, 30, 70, 70, 0, 0, 1, NULL),
+  (9, 'social_science',    'सामाजिक विज्ञान',   4, 30, 70, 70, 0, 0, 1, NULL),
+  (9, 'science',           'विज्ञान',           5, 30, 70, 70, 0, 0, 1, NULL),
+  (9, 'art',               'कला',              6, 30, 70, 70, 0, 0, 1, NULL);
+
+-- Class 11 subject configuration (Science & Arts streams + Theory/Practical + Naitik/Khel outside 1000 total)
+DELETE FROM result_subject_config
+WHERE class_no = 11
+  AND NOT EXISTS (SELECT 1 FROM result_subject_config r11 WHERE r11.class_no = 11 AND r11.subject_key = 'physics');
+
+INSERT IGNORE INTO result_subject_config
+  (class_no, subject_key, subject_name, display_order, monthly_max, half_yearly_max, annual_max, half_yearly_practical_max, annual_practical_max, is_aggregate, stream)
+VALUES
+  (11, 'hindi',        'हिन्दी',                   1, 0, 100, 100,  0,  0, 1, 'common'),
+  (11, 'english',      'अंग्रेजी',                 2, 0, 100, 100,  0,  0, 1, 'common'),
+  (11, 'physics',      'भौतिक विज्ञान',           3, 0, 100, 100, 30, 30, 1, 'science'),
+  (11, 'chemistry',    'रसायन विज्ञान',           4, 0, 100, 100, 30, 30, 1, 'science'),
+  (11, 'mathematics',  'गणित',                    5, 0, 100, 100,  0,  0, 1, 'science_math'),
+  (11, 'biology',      'जीव विज्ञान',             6, 0, 100, 100, 30, 30, 1, 'science_bio'),
+  (11, 'sociology',    'समाज शास्त्र',             7, 0, 100, 100,  0,  0, 1, 'arts'),
+  (11, 'home_science', 'गृह विज्ञान',              8, 0, 100, 100, 30, 30, 1, 'arts'),
+  (11, 'art',          'कला',                     9, 0, 100, 100,  0,  0, 1, 'arts'),
+  (11, 'naitik_khel',  'नै. खेल एवं शारी. शिक्षा', 10, 0, 100, 100, 30, 30, 0, 'common');
+
 
 -- =====================================================================
--- SECTION 9: SAMPLE / DEVELOPMENT DATA
--- NOTE: The inserts below populate academic years, rooms, time slots,
--- teachers, classes, subjects, timetable entries, website content, and
--- sample student results. Comment out any block you do not want in
--- production, or run as-is on a fresh local database.
+-- SECTION 10: INITIAL / DEVELOPMENT SEED DATA (SAFE TO RE-RUN)
+-- NOTE: Populates initial academic years, rooms, time slots, teachers,
+-- classes, subjects, timetable entries, and website content ONLY if those
+-- tables are empty, so re-importing this file never creates duplicates.
 -- =====================================================================
 
 -- ---------------------------------------------------------------------
--- 9.1 Academic Years, Rooms & Daily Time Slots
+-- 10.1 Academic Years, Rooms & Daily Time Slots
 -- ---------------------------------------------------------------------
 INSERT IGNORE INTO academic_years (name, start_date, end_date, status) VALUES
   ('2025-26', '2025-04-01', '2026-03-31', 'ACTIVE');
@@ -796,51 +945,64 @@ INSERT IGNORE INTO rooms (name, room_type, active) VALUES
 -- School day bell schedule (Prayer + 8 Periods + Breaks + Lunch)
 INSERT INTO time_slots
   (label, start_time, end_time, slot_order, slot_type, is_break, is_lunch, active)
-VALUES
-  ('Prayer',          '09:30:00', '09:45:00',  1, 'ASSEMBLY', 0, 0, 'ACTIVE'),
-  ('Period I',        '09:45:00', '10:30:00',  2, 'REGULAR',  0, 0, 'ACTIVE'),
-  ('Period II',       '10:30:00', '11:15:00',  3, 'REGULAR',  0, 0, 'ACTIVE'),
-  ('Morning Break',   '11:15:00', '11:20:00',  4, 'BREAK',    1, 0, 'ACTIVE'),
-  ('Period III',      '11:20:00', '12:05:00',  5, 'REGULAR',  0, 0, 'ACTIVE'),
-  ('Period IV',       '12:05:00', '12:45:00',  6, 'REGULAR',  0, 0, 'ACTIVE'),
-  ('Lunch',           '12:45:00', '13:15:00',  7, 'LUNCH',    0, 1, 'ACTIVE'),
-  ('Period V',        '13:15:00', '13:55:00',  8, 'REGULAR',  0, 0, 'ACTIVE'),
-  ('Period VI',       '13:55:00', '14:35:00',  9, 'REGULAR',  0, 0, 'ACTIVE'),
-  ('Afternoon Break', '14:35:00', '14:40:00', 10, 'BREAK',    1, 0, 'ACTIVE'),
-  ('Period VII',      '14:40:00', '15:20:00', 11, 'REGULAR',  0, 0, 'ACTIVE'),
-  ('Period VIII',     '15:20:00', '15:50:00', 12, 'REGULAR',  0, 0, 'ACTIVE');
+SELECT label, start_time, end_time, slot_order, slot_type, is_break, is_lunch, active
+FROM (
+  SELECT 'Prayer' AS label, '09:30:00' AS start_time, '09:45:00' AS end_time, 1 AS slot_order, 'ASSEMBLY' AS slot_type, 0 AS is_break, 0 AS is_lunch, 'ACTIVE' AS active UNION ALL
+  SELECT 'Period I',        '09:45:00', '10:30:00',  2, 'REGULAR',  0, 0, 'ACTIVE' UNION ALL
+  SELECT 'Period II',       '10:30:00', '11:15:00',  3, 'REGULAR',  0, 0, 'ACTIVE' UNION ALL
+  SELECT 'Morning Break',   '11:15:00', '11:20:00',  4, 'BREAK',    1, 0, 'ACTIVE' UNION ALL
+  SELECT 'Period III',      '11:20:00', '12:05:00',  5, 'REGULAR',  0, 0, 'ACTIVE' UNION ALL
+  SELECT 'Period IV',       '12:05:00', '12:45:00',  6, 'REGULAR',  0, 0, 'ACTIVE' UNION ALL
+  SELECT 'Lunch',           '12:45:00', '13:15:00',  7, 'LUNCH',    0, 1, 'ACTIVE' UNION ALL
+  SELECT 'Period V',        '13:15:00', '13:55:00',  8, 'REGULAR',  0, 0, 'ACTIVE' UNION ALL
+  SELECT 'Period VI',       '13:55:00', '14:35:00',  9, 'REGULAR',  0, 0, 'ACTIVE' UNION ALL
+  SELECT 'Afternoon Break', '14:35:00', '14:40:00', 10, 'BREAK',    1, 0, 'ACTIVE' UNION ALL
+  SELECT 'Period VII',      '14:40:00', '15:20:00', 11, 'REGULAR',  0, 0, 'ACTIVE' UNION ALL
+  SELECT 'Period VIII',     '15:20:00', '15:50:00', 12, 'REGULAR',  0, 0, 'ACTIVE'
+) AS seed_slots
+WHERE NOT EXISTS (SELECT 1 FROM time_slots);
 
 -- ---------------------------------------------------------------------
--- 9.2 Teachers, Classes, Subjects & Sample Timetable
+-- 10.2 Teachers, Classes, Subjects & Sample Timetable
 -- ---------------------------------------------------------------------
 INSERT INTO teachers
   (name, designation, department, subject, qualification, experience, email, phone, image, bio, staff_type, status, display_order)
-VALUES
-  ('Bhagwati Prasad',         'Principal',                  'Administration', 'Hindi',       'M.A. (Sanskrit), L.T.',       '20+ Years', 'bhagwati@example.com',        NULL, '/teachers/bhagwati-prasad.png',     NULL, 'TEACHER', 'ACTIVE',  1),
-  ('Devki Nandan Sharma',     'Vice-Principal',             'Administration', 'SST',         'M.A., I.G.D. (Bombay)',       '18+ Years', 'dnsharma779@gmail.com',       NULL, '/teachers/devki-nandan-sharma.jpeg',NULL, 'TEACHER', 'ACTIVE',  2),
-  ('Krishna Murari Upadhyay', 'Lecturer - Mathematics',     'Mathematics',    'Mathematics', 'M.Sc. (Mathematics), B.Ed.',  '12+ Years', 'krishnamurari8532@gmail.com', NULL, '/teachers/krishna-murari.jpeg',     NULL, 'TEACHER', 'ACTIVE',  3),
-  ('Vineet Kumar',            'Lecturer - Chemistry',       'Science',        'Chemistry',   'M.Sc. (Chemistry), B.Ed.',    '10+ Years', 'vineetupadhyay2014@gmail.com',NULL, '/teachers/vineet-kumar.jpeg',       NULL, 'TEACHER', 'ACTIVE',  4),
-  ('Megh Shyam',              'Lecturer - English',         'Languages',      'English',     'M.A. (English), B.Ed.',       '9+ Years',  'sharmameghshyam6@gmail.com',  NULL, '/teachers/megh-shyam.jpeg',         NULL, 'TEACHER', 'ACTIVE',  5),
-  ('Rakesh Kumar',            'Lecturer - History',         'Social Science', 'History',     'M.A., B.Ed.',                 '11+ Years', 'glpathak779@gmail.com',       NULL, '/teachers/rakesh-kumar.jpeg',       NULL, 'TEACHER', 'ACTIVE',  6),
-  ('Sandeep Kumar',           'Lecturer - Physics',         'Science',        'Physics',     'M.Sc. (Physics), B.Ed.',      '8+ Years',  'sandeepksharma4243@gmail.com',NULL, '/teachers/sandeep-kumar.jpeg',      NULL, 'TEACHER', 'ACTIVE',  7),
-  ('Vineet Sharma',           'Lecturer - English',         'Languages',      'English',     'M.A., B.Ed.',                 '7+ Years',  'vineetsharma1600@gmail.com',  NULL, '/teachers/vineet-sharma.jpeg',      NULL, 'TEACHER', 'ACTIVE',  8),
-  ('Vikram Babu',             'Lecturer - Hindi',           'Languages',      'Hindi',       'M.A., B.Ed.',                 '9+ Years',  'vikrambabu101271@gmail.com',  NULL, '/teachers/vikram-babu.jpeg',        NULL, 'TEACHER', 'ACTIVE',  9),
-  ('Shivam Varshney',         'Lecturer - Biology',         'Science',        'Biology',     'M.Sc. (Biology), B.Ed.',      '6+ Years',  'mth.shivam20@gmail.com',      NULL, '/teachers/shivam-varshney.jpeg',    NULL, 'TEACHER', 'ACTIVE', 10),
-  ('Anil Kumar Kaushik',      'Lecturer - Physics',         'Science',        'Science',     'M.Sc. (Physics)',             '5+ Years',  'pt.akkaushik1997@gmail.com',  NULL, '/teachers/anilkumar-Kaushik.jpeg',  NULL, 'TEACHER', 'ACTIVE', 11),
-  ('Dharmvir Sharma',         'Assistant Teacher - Science','Science',        'Mathematics', 'B.Sc., B.Ed.',                '6+ Years',  'dharmvirsharma15@gmail.com',  NULL, '/teachers/SCHOOL.jpg',              NULL, 'TEACHER', 'ACTIVE', 12),
-  ('Hemalata Garg',           'Assistant Teacher - Science','Science',        'Science',     'B.Sc.',                       '4+ Years',  'neerajkaushik734@gmail.com',  NULL, '/teachers/hemalata-garg.jpeg',      NULL, 'TEACHER', 'ACTIVE', 13);
+SELECT name, designation, department, subject, qualification, experience, email, phone, image, bio, staff_type, status, display_order
+FROM (
+  SELECT 'Bhagwati Prasad' AS name, 'Principal' AS designation, 'Administration' AS department, 'Hindi' AS subject, 'M.A. (Sanskrit), L.T.' AS qualification, '20+ Years' AS experience, 'bhagwati@example.com' AS email, NULL AS phone, '/teachers/bhagwati-prasad.png' AS image, NULL AS bio, 'TEACHER' AS staff_type, 'ACTIVE' AS status, 1 AS display_order UNION ALL
+  SELECT 'Devki Nandan Sharma',     'Vice-Principal',             'Administration', 'SST',         'M.A., I.G.D. (Bombay)',       '18+ Years', 'dnsharma779@gmail.com',       NULL, '/teachers/devki-nandan-sharma.jpeg',NULL, 'TEACHER', 'ACTIVE',  2 UNION ALL
+  SELECT 'Krishna Murari Upadhyay', 'Lecturer - Mathematics',     'Mathematics',    'Mathematics', 'M.Sc. (Mathematics), B.Ed.',  '12+ Years', 'krishnamurari8532@gmail.com', NULL, '/teachers/krishna-murari.jpeg',     NULL, 'TEACHER', 'ACTIVE',  3 UNION ALL
+  SELECT 'Vineet Kumar',            'Lecturer - Chemistry',       'Science',        'Chemistry',   'M.Sc. (Chemistry), B.Ed.',    '10+ Years', 'vineetupadhyay2014@gmail.com',NULL, '/teachers/vineet-kumar.jpeg',       NULL, 'TEACHER', 'ACTIVE',  4 UNION ALL
+  SELECT 'Megh Shyam',              'Lecturer - English',         'Languages',      'English',     'M.A. (English), B.Ed.',       '9+ Years',  'sharmameghshyam6@gmail.com',  NULL, '/teachers/megh-shyam.jpeg',         NULL, 'TEACHER', 'ACTIVE',  5 UNION ALL
+  SELECT 'Rakesh Kumar',            'Lecturer - History',         'Social Science', 'History',     'M.A., B.Ed.',                 '11+ Years', 'glpathak779@gmail.com',       NULL, '/teachers/rakesh-kumar.jpeg',       NULL, 'TEACHER', 'ACTIVE',  6 UNION ALL
+  SELECT 'Sandeep Kumar',           'Lecturer - Physics',         'Science',        'Physics',     'M.Sc. (Physics), B.Ed.',      '8+ Years',  'sandeepksharma4243@gmail.com',NULL, '/teachers/sandeep-kumar.jpeg',      NULL, 'TEACHER', 'ACTIVE',  7 UNION ALL
+  SELECT 'Vineet Sharma',           'Lecturer - English',         'Languages',      'English',     'M.A., B.Ed.',                 '7+ Years',  'vineetsharma1600@gmail.com',  NULL, '/teachers/vineet-sharma.jpeg',      NULL, 'TEACHER', 'ACTIVE',  8 UNION ALL
+  SELECT 'Vikram Babu',             'Lecturer - Hindi',           'Languages',      'Hindi',       'M.A., B.Ed.',                 '9+ Years',  'vikrambabu101271@gmail.com',  NULL, '/teachers/vikram-babu.jpeg',        NULL, 'TEACHER', 'ACTIVE',  9 UNION ALL
+  SELECT 'Shivam Varshney',         'Lecturer - Biology',         'Science',        'Biology',     'M.Sc. (Biology), B.Ed.',      '6+ Years',  'mth.shivam20@gmail.com',      NULL, '/teachers/shivam-varshney.jpeg',    NULL, 'TEACHER', 'ACTIVE', 10 UNION ALL
+  SELECT 'Anil Kumar Kaushik',      'Lecturer - Physics',         'Science',        'Science',     'M.Sc. (Physics)',             '5+ Years',  'pt.akkaushik1997@gmail.com',  NULL, '/teachers/anilkumar-Kaushik.jpeg',  NULL, 'TEACHER', 'ACTIVE', 11 UNION ALL
+  SELECT 'Dharmvir Sharma',         'Assistant Teacher - Science','Science',        'Mathematics', 'B.Sc., B.Ed.',                '6+ Years',  'dharmvirsharma15@gmail.com',  NULL, '/teachers/SCHOOL.jpg',              NULL, 'TEACHER', 'ACTIVE', 12 UNION ALL
+  SELECT 'Hemalata Garg',           'Assistant Teacher - Science','Science',        'Science',     'B.Sc.',                       '4+ Years',  'neerajkaushik734@gmail.com',  NULL, '/teachers/hemalata-garg.jpeg',      NULL, 'TEACHER', 'ACTIVE', 13
+) AS seed_teachers
+WHERE NOT EXISTS (SELECT 1 FROM teachers);
 
 -- Class IDs on fresh DB: 1-A=1, 1-B=2, 2-A=3, 2-B=4, 3-A=5, 3-B=6, 4-A=7, 4-B=8, 10-A=9
-INSERT IGNORE INTO classes (class_name, section, academic_year, class_teacher_id, room, status) VALUES
-  ('1',  'A', '2025-26', 3,  '101', 'ACTIVE'),
-  ('1',  'B', '2025-26', 5,  '102', 'ACTIVE'),
-  ('2',  'A', '2025-26', 6,  '201', 'ACTIVE'),
-  ('2',  'B', '2025-26', 8,  '202', 'ACTIVE'),
-  ('3',  'A', '2025-26', 7,  '301', 'ACTIVE'),
-  ('3',  'B', '2025-26', 10, '302', 'ACTIVE'),
-  ('4',  'A', '2025-26', 4,  '401', 'ACTIVE'),
-  ('4',  'B', '2025-26', 11, '402', 'ACTIVE'),
-  ('10', 'A', '2025-26', 3,  '204', 'ACTIVE');
+INSERT IGNORE INTO classes (class_name, section, academic_year, class_teacher_id, room, status, category) VALUES
+  ('1',  'A', '2025-26', 3,  '101', 'ACTIVE', 'PRIMARY'),
+  ('1',  'B', '2025-26', 5,  '102', 'ACTIVE', 'PRIMARY'),
+  ('2',  'A', '2025-26', 6,  '201', 'ACTIVE', 'PRIMARY'),
+  ('2',  'B', '2025-26', 8,  '202', 'ACTIVE', 'PRIMARY'),
+  ('3',  'A', '2025-26', 7,  '301', 'ACTIVE', 'PRIMARY'),
+  ('3',  'B', '2025-26', 10, '302', 'ACTIVE', 'PRIMARY'),
+  ('4',  'A', '2025-26', 4,  '401', 'ACTIVE', 'PRIMARY'),
+  ('4',  'B', '2025-26', 11, '402', 'ACTIVE', 'PRIMARY'),
+  ('10', 'A', '2025-26', 3,  '204', 'ACTIVE', 'MIDDLE'),
+  ('6',  'A', '2025-26', NULL, NULL, 'ACTIVE', 'JUNIOR'),
+  ('7',  'A', '2025-26', NULL, NULL, 'ACTIVE', 'JUNIOR'),
+  ('8',  'A', '2025-26', NULL, NULL, 'ACTIVE', 'JUNIOR'),
+  ('Junior Extra', 'A', '2025-26', NULL, NULL, 'ACTIVE', 'JUNIOR'),
+  ('9',  'A', '2025-26', NULL, NULL, 'ACTIVE', 'MIDDLE'),
+  ('11', 'A', '2025-26', NULL, NULL, 'ACTIVE', 'SENIOR'),
+  ('12', 'A', '2025-26', NULL, NULL, 'ACTIVE', 'SENIOR');
 
 -- Subject IDs on fresh DB: 1..14
 INSERT IGNORE INTO subjects (subject_name, subject_code, class_id, teacher_id, weekly_periods, status) VALUES
@@ -862,46 +1024,63 @@ INSERT IGNORE INTO subjects (subject_name, subject_code, class_id, teacher_id, w
 -- Sample legacy period-based timetable rows
 INSERT INTO schedules
   (teacher_id, class_id, subject_id, day_of_week, period_number, start_time, end_time, room, academic_year, status)
-VALUES
-  (3,  1, 1,  'Monday',    1, '09:45:00', '10:30:00', '101', '2025-26', 'ACTIVE'),
-  (5,  1, 2,  'Monday',    2, '10:30:00', '11:15:00', '101', '2025-26', 'ACTIVE'),
-  (9,  1, 3,  'Monday',    3, '11:20:00', '12:05:00', '101', '2025-26', 'ACTIVE'),
-  (13, 1, 4,  'Tuesday',   1, '09:45:00', '10:30:00', '101', '2025-26', 'ACTIVE'),
-  (3,  1, 1,  'Wednesday', 1, '09:45:00', '10:30:00', '101', '2025-26', 'ACTIVE'),
-  (7,  3, 7,  'Monday',    1, '09:45:00', '10:30:00', '201', '2025-26', 'ACTIVE'),
-  (6,  3, 8,  'Monday',    2, '10:30:00', '11:15:00', '201', '2025-26', 'ACTIVE'),
-  (4,  4, 9,  'Tuesday',   2, '10:30:00', '11:15:00', '202', '2025-26', 'ACTIVE'),
-  (10, 5, 10, 'Wednesday', 2, '10:30:00', '11:15:00', '301', '2025-26', 'ACTIVE'),
-  (3,  9, 13, 'Monday',    3, '11:20:00', '12:05:00', '204', '2025-26', 'ACTIVE'),
-  (7,  9, 14, 'Monday',    4, '12:05:00', '12:45:00', '204', '2025-26', 'ACTIVE'),
-  (3,  9, 13, 'Friday',    2, '10:30:00', '11:15:00', '204', '2025-26', 'ACTIVE');
+SELECT teacher_id, class_id, subject_id, day_of_week, period_number, start_time, end_time, room, academic_year, status
+FROM (
+  SELECT 3  AS teacher_id, 1 AS class_id, 1  AS subject_id, 'Monday'    AS day_of_week, 1 AS period_number, '09:45:00' AS start_time, '10:30:00' AS end_time, '101' AS room, '2025-26' AS academic_year, 'ACTIVE' AS status UNION ALL
+  SELECT 5,  1, 2,  'Monday',    2, '10:30:00', '11:15:00', '101', '2025-26', 'ACTIVE' UNION ALL
+  SELECT 9,  1, 3,  'Monday',    3, '11:20:00', '12:05:00', '101', '2025-26', 'ACTIVE' UNION ALL
+  SELECT 13, 1, 4,  'Tuesday',   1, '09:45:00', '10:30:00', '101', '2025-26', 'ACTIVE' UNION ALL
+  SELECT 3,  1, 1,  'Wednesday', 1, '09:45:00', '10:30:00', '101', '2025-26', 'ACTIVE' UNION ALL
+  SELECT 7,  3, 7,  'Monday',    1, '09:45:00', '10:30:00', '201', '2025-26', 'ACTIVE' UNION ALL
+  SELECT 6,  3, 8,  'Monday',    2, '10:30:00', '11:15:00', '201', '2025-26', 'ACTIVE' UNION ALL
+  SELECT 4,  4, 9,  'Tuesday',   2, '10:30:00', '11:15:00', '202', '2025-26', 'ACTIVE' UNION ALL
+  SELECT 10, 5, 10, 'Wednesday', 2, '10:30:00', '11:15:00', '301', '2025-26', 'ACTIVE' UNION ALL
+  SELECT 3,  9, 13, 'Monday',    3, '11:20:00', '12:05:00', '204', '2025-26', 'ACTIVE' UNION ALL
+  SELECT 7,  9, 14, 'Monday',    4, '12:05:00', '12:45:00', '204', '2025-26', 'ACTIVE' UNION ALL
+  SELECT 3,  9, 13, 'Friday',    2, '10:30:00', '11:15:00', '204', '2025-26', 'ACTIVE'
+) AS seed_schedules
+WHERE NOT EXISTS (SELECT 1 FROM schedules)
+  AND EXISTS (SELECT 1 FROM classes WHERE id = 9)
+  AND EXISTS (SELECT 1 FROM teachers WHERE id = 13)
+  AND EXISTS (SELECT 1 FROM subjects WHERE id = 14);
 
 -- Sample slot-based timetable entries (Class 1-A, Monday)
 INSERT INTO schedule_entries
   (academic_year_id, class_id, subject_id, teacher_id, room_id, time_slot_id, day_of_week, entry_type, display_label, status)
-VALUES
-  (1, 1, NULL, NULL, NULL, 1, 'Monday', 'ASSEMBLY', 'Prayer',        'PUBLISHED'),
-  (1, 1, 1,    3,    1,    2, 'Monday', 'SUBJECT',  NULL,            'PUBLISHED'),
-  (1, 1, 2,    5,    1,    3, 'Monday', 'SUBJECT',  NULL,            'PUBLISHED'),
-  (1, 1, NULL, NULL, NULL, 4, 'Monday', 'BREAK',    'Morning Break', 'PUBLISHED'),
-  (1, 1, 3,    9,    1,    5, 'Monday', 'SUBJECT',  NULL,            'PUBLISHED'),
-  (1, 1, NULL, NULL, NULL, 7, 'Monday', 'LUNCH',    'Lunch',         'PUBLISHED');
+SELECT academic_year_id, class_id, subject_id, teacher_id, room_id, time_slot_id, day_of_week, entry_type, display_label, status
+FROM (
+  SELECT 1 AS academic_year_id, 1 AS class_id, NULL AS subject_id, NULL AS teacher_id, NULL AS room_id, 1 AS time_slot_id, 'Monday' AS day_of_week, 'ASSEMBLY' AS entry_type, 'Prayer' AS display_label, 'PUBLISHED' AS status UNION ALL
+  SELECT 1, 1, 1,    3,    1,    2, 'Monday', 'SUBJECT',  NULL,            'PUBLISHED' UNION ALL
+  SELECT 1, 1, 2,    5,    1,    3, 'Monday', 'SUBJECT',  NULL,            'PUBLISHED' UNION ALL
+  SELECT 1, 1, NULL, NULL, NULL, 4, 'Monday', 'BREAK',    'Morning Break', 'PUBLISHED' UNION ALL
+  SELECT 1, 1, 3,    9,    1,    5, 'Monday', 'SUBJECT',  NULL,            'PUBLISHED' UNION ALL
+  SELECT 1, 1, NULL, NULL, NULL, 7, 'Monday', 'LUNCH',    'Lunch',         'PUBLISHED'
+) AS seed_entries
+WHERE NOT EXISTS (SELECT 1 FROM schedule_entries)
+  AND EXISTS (SELECT 1 FROM academic_years WHERE id = 1)
+  AND EXISTS (SELECT 1 FROM classes WHERE id = 1)
+  AND EXISTS (SELECT 1 FROM rooms WHERE id = 1)
+  AND EXISTS (SELECT 1 FROM time_slots WHERE id = 7);
 
 -- ---------------------------------------------------------------------
--- 9.3 Public Website Content (Gallery, Blogs, Events, Departments, etc.)
+-- 10.3 Public Website Content (Gallery, Blogs, Events, Departments, etc.)
 -- ---------------------------------------------------------------------
-INSERT INTO gallery (title, description, image, category, event_name, display_order, status) VALUES
-  ('Folk Dance Performance',  'Students presenting a folk dance on Annual Day.',       '/images/gallery/school.jpg', 'Cultural Event', 'Annual Cultural Function',  1, 'PUBLISHED'),
-  ('Patriotic Song',          'Choir performance during the cultural function.',       '/images/gallery/T2.jpg',     'Cultural Event', 'Annual Cultural Function',  2, 'PUBLISHED'),
-  ('Drama Performance',       'Stage drama by senior students.',                       '/images/gallery/school.jpg', 'Cultural Event', 'Annual Cultural Function',  3, 'PUBLISHED'),
-  ('Prize Distribution',      'Annual prize distribution ceremony.',                   '/images/gallery/PG9.jpg',    'Cultural Event', 'Annual Cultural Function',  4, 'PUBLISHED'),
-  ('Annual Sports Meet',      'Opening ceremony of the sports meet.',                  '/images/gallery/PLA1.jpg',   'Sports',         'Annual Sports Meet',        5, 'PUBLISHED'),
-  ('Cricket Tournament',      'Inter-house cricket match.',                            '/images/gallery/PLA1.jpg',   'Sports',         'Annual Sports Meet',        6, 'PUBLISHED'),
-  ('Athletics Competition',   'Track events on sports day.',                           '/images/gallery/PG9.jpg',    'Sports',         'Annual Sports Meet',        7, 'PUBLISHED'),
-  ('Republic Day Celebration','Flag hoisting and cultural programme.',                 '/images/gallery/PG9.jpg',    'Celebration',    'Republic Day',              8, 'PUBLISHED'),
-  ('Independence Day',        'Independence Day assembly.',                            '/images/gallery/PG9.jpg',    'Celebration',    'Independence Day',          9, 'PUBLISHED'),
-  ('Science Exhibition',      'Student science models and experiments.',               '/images/gallery/PG9.jpg',    'Academic',       'Science Exhibition',       10, 'PUBLISHED'),
-  ('Campus View',             'School campus photograph.',                             '/images/gallery/PG9.jpg',    'Campus',         'Campus Life',              11, 'PUBLISHED');
+INSERT INTO gallery (title, description, image, category, event_name, display_order, status)
+SELECT title, description, image, category, event_name, display_order, status
+FROM (
+  SELECT 'Folk Dance Performance' AS title, 'Students presenting a folk dance on Annual Day.' AS description, '/images/gallery/school.jpg' AS image, 'Cultural Event' AS category, 'Annual Cultural Function' AS event_name, 1 AS display_order, 'PUBLISHED' AS status UNION ALL
+  SELECT 'Patriotic Song',          'Choir performance during the cultural function.',       '/images/gallery/T2.jpg',     'Cultural Event', 'Annual Cultural Function',  2, 'PUBLISHED' UNION ALL
+  SELECT 'Drama Performance',       'Stage drama by senior students.',                       '/images/gallery/school.jpg', 'Cultural Event', 'Annual Cultural Function',  3, 'PUBLISHED' UNION ALL
+  SELECT 'Prize Distribution',      'Annual prize distribution ceremony.',                   '/images/gallery/PG9.jpg',    'Cultural Event', 'Annual Cultural Function',  4, 'PUBLISHED' UNION ALL
+  SELECT 'Annual Sports Meet',      'Opening ceremony of the sports meet.',                  '/images/gallery/PLA1.jpg',   'Sports',         'Annual Sports Meet',        5, 'PUBLISHED' UNION ALL
+  SELECT 'Cricket Tournament',      'Inter-house cricket match.',                            '/images/gallery/PLA1.jpg',   'Sports',         'Annual Sports Meet',        6, 'PUBLISHED' UNION ALL
+  SELECT 'Athletics Competition',   'Track events on sports day.',                           '/images/gallery/PG9.jpg',    'Sports',         'Annual Sports Meet',        7, 'PUBLISHED' UNION ALL
+  SELECT 'Republic Day Celebration','Flag hoisting and cultural programme.',                 '/images/gallery/PG9.jpg',    'Celebration',    'Republic Day',              8, 'PUBLISHED' UNION ALL
+  SELECT 'Independence Day',        'Independence Day assembly.',                            '/images/gallery/PG9.jpg',    'Celebration',    'Independence Day',          9, 'PUBLISHED' UNION ALL
+  SELECT 'Science Exhibition',      'Student science models and experiments.',               '/images/gallery/PG9.jpg',    'Academic',       'Science Exhibition',       10, 'PUBLISHED' UNION ALL
+  SELECT 'Campus View',             'School campus photograph.',                             '/images/gallery/PG9.jpg',    'Campus',         'Campus Life',              11, 'PUBLISHED'
+) AS seed_gallery
+WHERE NOT EXISTS (SELECT 1 FROM gallery);
 
 INSERT IGNORE INTO blogs
   (title, slug, excerpt, content, featured_image, author, category, status, published_at, seo_title, seo_description)
@@ -946,10 +1125,14 @@ VALUES
     'Leadership development at Champi Devi Inter College.'
   );
 
-INSERT INTO events (title, description, event_date, start_time, end_time, location, image, status) VALUES
-  ('Annual Sports Meet',       'Athletics, cricket, volleyball and team games.',             '2026-11-20', '08:00:00', '16:00:00', 'School Ground',     '/images/gallery/PLA1.jpg', 'PUBLISHED'),
-  ('Annual Cultural Function', 'Folk dance, drama and music performances by students.',      '2026-12-15', '10:00:00', '16:00:00', 'School Auditorium', '/images/gallery/PG9.jpg',  'PUBLISHED'),
-  ('Science Exhibition',       'Student projects from Physics, Chemistry and Biology labs.', '2027-01-18', '09:00:00', '13:00:00', 'Science Block',     '/images/gallery/PG9.jpg',  'PUBLISHED');
+INSERT INTO events (title, description, event_date, start_time, end_time, location, image, status)
+SELECT title, description, event_date, start_time, end_time, location, image, status
+FROM (
+  SELECT 'Annual Sports Meet' AS title, 'Athletics, cricket, volleyball and team games.' AS description, '2026-11-20' AS event_date, '08:00:00' AS start_time, '16:00:00' AS end_time, 'School Ground' AS location, '/images/gallery/PLA1.jpg' AS image, 'PUBLISHED' AS status UNION ALL
+  SELECT 'Annual Cultural Function', 'Folk dance, drama and music performances by students.',      '2026-12-15', '10:00:00', '16:00:00', 'School Auditorium', '/images/gallery/PG9.jpg',  'PUBLISHED' UNION ALL
+  SELECT 'Science Exhibition',       'Student projects from Physics, Chemistry and Biology labs.', '2027-01-18', '09:00:00', '13:00:00', 'Science Block',     '/images/gallery/PG9.jpg',  'PUBLISHED'
+) AS seed_events
+WHERE NOT EXISTS (SELECT 1 FROM events);
 
 INSERT IGNORE INTO departments (name, slug, description, hero_image, icon_name, color, extra_json, status, display_order) VALUES
   ('Computer Lab',   'computer-lab', 'Modern computer laboratory equipped with the latest systems, high-speed internet and practical learning environment.', '/department/computer/com-lab-2.jpg', 'MonitorSmartphone', '#DF6525',
@@ -995,7 +1178,7 @@ INSERT IGNORE INTO laboratories (name, slug, description, images, facilities, ex
     JSON_OBJECT('shortTitle','Biology Laboratory','icon','Microscope'), 'ACTIVE', 3);
 
 -- ---------------------------------------------------------------------
--- 9.4 Sample Student Results (New Batched System: Classes 6-8)
+-- 10.4 Sample Student Results (New Batched System: Classes 1-12)
 -- Uncomment this block if you want a pre-published sample student in
 -- /admin/results and /student-corner/result.
 -- ---------------------------------------------------------------------
@@ -1055,7 +1238,7 @@ WHERE rs.session = '2024-25' AND rs.class_no = 6 AND rs.roll_no = 601;
 */
 
 -- ---------------------------------------------------------------------
--- 9.5 Sample Legacy Student Results (Old tables: students/results/result_subjects)
+-- 10.5 Sample Legacy Student Results (Old tables: students/results/result_subjects)
 -- ---------------------------------------------------------------------
 /*
 INSERT INTO students
@@ -1080,7 +1263,9 @@ INSERT INTO result_subjects (result_id, exam_type, subject, max_marks, obtain_ma
 */
 
 -- ---------------------------------------------------------------------
--- 9.6 Initial Activity Log
+-- 10.6 Initial Activity Log
 -- ---------------------------------------------------------------------
-INSERT INTO activity_logs (admin_id, action, entity, entity_id, message) VALUES
-  (1, 'SEED', 'system', NULL, 'Consolidated database schema and seed initialized');
+INSERT INTO activity_logs (admin_id, action, entity, entity_id, message)
+SELECT 1, 'SEED', 'system', NULL, 'Consolidated database schema and seed initialized'
+WHERE NOT EXISTS (SELECT 1 FROM activity_logs)
+  AND EXISTS (SELECT 1 FROM admins WHERE id = 1);

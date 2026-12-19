@@ -1,14 +1,24 @@
 import assert from "node:assert/strict";
 import * as XLSX from "xlsx";
 import {
+  DEFAULT_CLASS_9_CONFIG,
+  DEFAULT_CLASS_11_CONFIG,
+  DEFAULT_SUBJECT_CONFIG,
+  buildResultDataFromRecord,
   buildResultWorkbook,
+  buildUniversalResultWorkbook,
   calculateStudentResult,
   computeDivision,
   createResultTemplate,
+  createUniversalResultTemplate,
   detectResultWorkbookClass,
+  getEffectiveConfigForStudent,
   normalizeName,
+  normalizeSessionValue,
+  parseClassNumber,
   parseDobValue,
   parseResultWorkbook,
+  parseUniversalResultWorkbook,
 } from "../lib/results.ts";
 
 const CLASS6_CONFIG = [
@@ -204,5 +214,315 @@ assert.equal(parsed35[0].grand_total, 911);
 assert.equal(parsed35[0].percentage, 60.73);
 assert.equal(parsed35[0].result, "PASS");
 assert.equal(parsed35[0].warnings.length, 0);
+
+// 8. Class & session normalization helpers
+assert.equal(parseClassNumber("6"), 6);
+assert.equal(parseClassNumber("Class 9"), 9);
+assert.equal(parseClassNumber("10th"), 10);
+assert.equal(parseClassNumber("XII"), 12);
+assert.equal(parseClassNumber("13"), null);
+assert.equal(normalizeSessionValue("2024-25"), "2024-25");
+assert.equal(normalizeSessionValue("2024-2025"), "2024-25");
+assert.equal(normalizeSessionValue("2025/26"), "2025-26");
+assert.equal(normalizeSessionValue("2024-2028"), null);
+
+// 9. Universal template blank parse + multi-class / multi-session round-trip
+const uniTpl = createUniversalResultTemplate(DEFAULT_SUBJECT_CONFIG);
+const uniTplParsed = parseUniversalResultWorkbook(
+  uniTpl.buffer.slice(uniTpl.byteOffset, uniTpl.byteOffset + uniTpl.byteLength),
+  { defaultSession: "2025-26" }
+);
+assert.equal(uniTplParsed.rows.length, 0);
+assert.equal(uniTplParsed.hasSessionColumn, true);
+
+const uniExported = buildUniversalResultWorkbook(DEFAULT_SUBJECT_CONFIG, [
+  {
+    roll_no: 101,
+    register_no: "R-6",
+    class_no: 6,
+    session: "2024-25",
+    name: "Aarav",
+    father_name: "Rakesh",
+    mother_name: "Sunita",
+    dob: "2014-05-10",
+    marks: parsed[0].marks,
+    monthly_total: parsed[0].monthly_total,
+    half_yearly_total: parsed[0].half_yearly_total,
+    annual_total: parsed[0].annual_total,
+    grand_total: parsed[0].grand_total,
+    percentage: parsed[0].percentage,
+    result: parsed[0].result,
+  },
+  {
+    roll_no: 101, // same roll in Class 10 is valid!
+    register_no: "R-10",
+    class_no: 10,
+    session: "2025-26",
+    name: "Priya",
+    father_name: "Suresh",
+    mother_name: "Meena",
+    dob: "2010-08-12",
+    marks: parsed[0].marks,
+    monthly_total: parsed[0].monthly_total,
+    half_yearly_total: parsed[0].half_yearly_total,
+    annual_total: parsed[0].annual_total,
+    grand_total: parsed[0].grand_total,
+    percentage: parsed[0].percentage,
+    result: parsed[0].result,
+  },
+]);
+const uniParsed = parseUniversalResultWorkbook(
+  uniExported.buffer.slice(uniExported.byteOffset, uniExported.byteOffset + uniExported.byteLength),
+  { defaultSession: "2025-26" }
+);
+assert.equal(uniParsed.rows.length, 2);
+assert.equal(uniParsed.rows[0].errors.length, 0);
+assert.equal(uniParsed.rows[1].errors.length, 0);
+assert.equal(uniParsed.rows[0].class_no, 6);
+assert.equal(uniParsed.rows[0].session, "2024-25");
+assert.equal(uniParsed.rows[1].class_no, 10);
+assert.equal(uniParsed.rows[1].session, "2025-26");
+assert.deepEqual(uniParsed.detectedClasses, [6, 10]);
+
+// 10. Legacy 43-col sheet without Session column + mixed classes using defaultSession
+const mixedClass6Row = [...palakRow];
+const mixedClass9Row = [...palakRow];
+mixedClass9Row[0] = 601; // same roll 601, different class 9
+mixedClass9Row[2] = "Class 9";
+mixedClass9Row[3] = "Rohan";
+const duplicateClass6Row = [...palakRow];
+duplicateClass6Row[3] = "Duplicate Roll";
+const mixedBuf = makeWorkbookBuffer([
+  ["SMT. CHAMPI DEVI INTER COLLEGE 2024-25"],
+  header2,
+  mixedClass6Row,
+  mixedClass9Row,
+  duplicateClass6Row,
+]);
+const mixedParsed = parseUniversalResultWorkbook(mixedBuf, { defaultSession: "2024-25" });
+assert.equal(mixedParsed.rows.length, 3);
+assert.equal(mixedParsed.hasSessionColumn, false);
+assert.equal(mixedParsed.detectedTitleSession, "2024-25");
+assert.equal(mixedParsed.rows[0].errors.length, 0);
+assert.equal(mixedParsed.rows[1].errors.length, 0);
+assert.equal(mixedParsed.rows[1].class_no, 9);
+assert.equal(mixedParsed.rows[1].session, "2024-25");
+assert.ok(mixedParsed.rows[2].errors.some((e) => e.includes("Duplicate Roll No. 601")));
+
+// 11. Class 9 template, Photo 2 exact numbers (ADITY: 201 + 124 + 196 = 521 / 1020 = 51.08% PASS), and round-trip export/import
+const c9Tpl = createResultTemplate(9, DEFAULT_CLASS_9_CONFIG);
+const c9TplParsed = parseUniversalResultWorkbook(
+  c9Tpl.buffer.slice(c9Tpl.byteOffset, c9Tpl.byteOffset + c9Tpl.byteLength),
+  { defaultSession: "2025-26", getConfigForClass: () => DEFAULT_CLASS_9_CONFIG }
+);
+assert.equal(c9TplParsed.rows.length, 0);
+
+const adityMarks = {
+  half_yearly: {
+    hindi: { marks: 30, is_absent: false },
+    english: { marks: 29, is_absent: false },
+    math_home_science: { marks: 25, is_absent: false },
+    social_science: { marks: 40, is_absent: false },
+    science: { marks: 35, is_absent: false },
+    art: { marks: 42, is_absent: false },
+  },
+  monthly: {
+    hindi: { marks: 22, is_absent: false },
+    english: { marks: 19, is_absent: false },
+    math_home_science: { marks: 21, is_absent: false },
+    social_science: { marks: 19, is_absent: false },
+    science: { marks: 20, is_absent: false },
+    art: { marks: 23, is_absent: false },
+  },
+  annual: {
+    hindi: { marks: 24, is_absent: false },
+    english: { marks: 25, is_absent: false },
+    math_home_science: { marks: 42, is_absent: false },
+    social_science: { marks: 42, is_absent: false },
+    science: { marks: 40, is_absent: false },
+    art: { marks: 23, is_absent: false },
+  },
+};
+const adityCalc = calculateStudentResult(adityMarks, DEFAULT_CLASS_9_CONFIG);
+assert.equal(adityCalc.half_yearly_total, 201);
+assert.equal(adityCalc.monthly_total, 124);
+assert.equal(adityCalc.annual_total, 196);
+assert.equal(adityCalc.grand_total, 521);
+assert.equal(adityCalc.percentage, 51.08);
+assert.equal(adityCalc.result, "PASS");
+
+const c9Exported = buildResultWorkbook(9, DEFAULT_CLASS_9_CONFIG, [
+  {
+    roll_no: 926,
+    register_no: "922",
+    class_no: 9,
+    session: "2025-26",
+    name: "ADITY",
+    father_name: "RAJU SINGH",
+    mother_name: "ANJALI DEVI",
+    dob: "2011-12-25",
+    marks: adityMarks,
+    monthly_total: adityCalc.monthly_total,
+    half_yearly_total: adityCalc.half_yearly_total,
+    annual_total: adityCalc.annual_total,
+    grand_total: adityCalc.grand_total,
+    percentage: adityCalc.percentage,
+    result: adityCalc.result,
+  },
+]);
+const c9Reparsed = parseUniversalResultWorkbook(
+  c9Exported.buffer.slice(c9Exported.byteOffset, c9Exported.byteOffset + c9Exported.byteLength),
+  { defaultSession: "2025-26", getConfigForClass: () => DEFAULT_CLASS_9_CONFIG }
+);
+assert.equal(c9Reparsed.rows.length, 1);
+assert.equal(c9Reparsed.rows[0].errors.length, 0);
+assert.equal(c9Reparsed.rows[0].warnings.length, 0);
+assert.equal(c9Reparsed.rows[0].grand_total, 521);
+assert.equal(c9Reparsed.rows[0].percentage, 51.08);
+
+// 12. Class 11 template, Science & Arts streams, Theory+Practical, Naitik/Khel excluded from 1000 total
+const c11Tpl = createResultTemplate(11, DEFAULT_CLASS_11_CONFIG);
+const c11TplParsed = parseUniversalResultWorkbook(
+  c11Tpl.buffer.slice(c11Tpl.byteOffset, c11Tpl.byteOffset + c11Tpl.byteLength),
+  { defaultSession: "2025-26", getConfigForClass: () => DEFAULT_CLASS_11_CONFIG }
+);
+assert.equal(c11TplParsed.rows.length, 0);
+
+const c11ScienceMarks = {
+  monthly: {},
+  half_yearly: {
+    hindi: { marks: 75, is_absent: false },
+    english: { marks: 70, is_absent: false },
+    physics: { marks: 48, is_absent: false, practical_marks: 25, is_practical_absent: false },
+    chemistry: { marks: 45, is_absent: false, practical_marks: 24, is_practical_absent: false },
+    mathematics: { marks: 80, is_absent: false },
+    naitik_khel: { marks: 60, is_absent: false, practical_marks: 25, is_practical_absent: false },
+  },
+  annual: {
+    hindi: { marks: 80, is_absent: false },
+    english: { marks: 72, is_absent: false },
+    physics: { marks: 52, is_absent: false, practical_marks: 26, is_practical_absent: false },
+    chemistry: { marks: 50, is_absent: false, practical_marks: 25, is_practical_absent: false },
+    mathematics: { marks: 85, is_absent: false },
+    naitik_khel: { marks: 64, is_absent: false, practical_marks: 26, is_practical_absent: false },
+  },
+};
+const c11SciConfig = getEffectiveConfigForStudent(11, DEFAULT_CLASS_11_CONFIG, "science_math", c11ScienceMarks);
+const c11SciCalc = calculateStudentResult(c11ScienceMarks, c11SciConfig);
+// HY = 75+70+73+69+80 = 367, Ann = 80+72+78+75+85 = 390, Grand = 757 / 1000 = 75.7% (naitik_khel excluded!)
+assert.equal(c11SciCalc.monthly_total, 0);
+assert.equal(c11SciCalc.half_yearly_total, 367);
+assert.equal(c11SciCalc.annual_total, 390);
+assert.equal(c11SciCalc.grand_total, 757);
+assert.equal(c11SciCalc.percentage, 75.7);
+assert.equal(c11SciCalc.result, "PASS");
+
+const c11ArtsMarks = {
+  monthly: {},
+  half_yearly: {
+    hindi: { marks: 65, is_absent: false },
+    english: { marks: 60, is_absent: false },
+    sociology: { marks: 70, is_absent: false },
+    home_science: { marks: 45, is_absent: false, practical_marks: 25, is_practical_absent: false },
+    art: { marks: 75, is_absent: false },
+    naitik_khel: { marks: 80, is_absent: false },
+  },
+  annual: {
+    hindi: { marks: 68, is_absent: false },
+    english: { marks: 62, is_absent: false },
+    sociology: { marks: 72, is_absent: false },
+    home_science: { marks: 48, is_absent: false, practical_marks: 26, is_practical_absent: false },
+    art: { marks: 78, is_absent: false },
+    naitik_khel: { marks: 84, is_absent: false },
+  },
+};
+const c11ArtsConfig = getEffectiveConfigForStudent(11, DEFAULT_CLASS_11_CONFIG, "arts", c11ArtsMarks);
+const c11ArtsCalc = calculateStudentResult(c11ArtsMarks, c11ArtsConfig);
+// HY = 65+60+70+70+75 = 340, Ann = 68+62+72+74+78 = 354, Grand = 694 / 1000 = 69.4%
+assert.equal(c11ArtsCalc.grand_total, 694);
+assert.equal(c11ArtsCalc.percentage, 69.4);
+
+const c11Exported = buildResultWorkbook(11, DEFAULT_CLASS_11_CONFIG, [
+  {
+    roll_no: 1101,
+    register_no: "REG-1101",
+    class_no: 11,
+    session: "2025-26",
+    stream: "science_math",
+    name: "Aarav Kumar",
+    father_name: "Mahesh Kumar",
+    mother_name: "Sunita Devi",
+    dob: "2009-04-15",
+    marks: c11ScienceMarks,
+    monthly_total: 0,
+    half_yearly_total: c11SciCalc.half_yearly_total,
+    annual_total: c11SciCalc.annual_total,
+    grand_total: c11SciCalc.grand_total,
+    percentage: c11SciCalc.percentage,
+    result: c11SciCalc.result,
+  },
+  {
+    roll_no: 1102,
+    register_no: "REG-1102",
+    class_no: 11,
+    session: "2025-26",
+    stream: "arts",
+    name: "Pooja Sharma",
+    father_name: "Dinesh Sharma",
+    mother_name: "Rekha Devi",
+    dob: "2009-08-20",
+    marks: c11ArtsMarks,
+    monthly_total: 0,
+    half_yearly_total: c11ArtsCalc.half_yearly_total,
+    annual_total: c11ArtsCalc.annual_total,
+    grand_total: c11ArtsCalc.grand_total,
+    percentage: c11ArtsCalc.percentage,
+    result: c11ArtsCalc.result,
+  },
+]);
+const c11Reparsed = parseUniversalResultWorkbook(
+  c11Exported.buffer.slice(c11Exported.byteOffset, c11Exported.byteOffset + c11Exported.byteLength),
+  { defaultSession: "2025-26", getConfigForClass: () => DEFAULT_CLASS_11_CONFIG }
+);
+assert.equal(c11Reparsed.rows.length, 2);
+assert.equal(c11Reparsed.rows[0].errors.length, 0);
+assert.equal(c11Reparsed.rows[0].warnings.length, 0);
+assert.equal(c11Reparsed.rows[0].stream, "science_math");
+assert.equal(c11Reparsed.rows[0].grand_total, 757);
+assert.equal(c11Reparsed.rows[0].marks.half_yearly.physics.marks, 48);
+assert.equal(c11Reparsed.rows[0].marks.half_yearly.physics.practical_marks, 25);
+assert.equal(c11Reparsed.rows[0].marks.annual.naitik_khel.marks, 64);
+assert.equal(c11Reparsed.rows[1].errors.length, 0);
+assert.equal(c11Reparsed.rows[1].warnings.length, 0);
+assert.equal(c11Reparsed.rows[1].stream, "arts");
+assert.equal(c11Reparsed.rows[1].grand_total, 694);
+
+const c11Payload = buildResultDataFromRecord({
+  schoolName: "Smt. Champi Devi Inter College",
+  session: "2025-26",
+  classNo: 11,
+  stream: "science_math",
+  rollNo: 1101,
+  registerNo: "REG-1101",
+  studentName: "Aarav Kumar",
+  fatherName: "Mahesh Kumar",
+  motherName: "Sunita Devi",
+  dateOfBirth: "2009-04-15",
+  monthlyTotal: 0,
+  halfYearlyTotal: 367,
+  annualTotal: 390,
+  grandTotal: 757,
+  percentage: 75.7,
+  result: "PASS",
+  rank: 1,
+  config: DEFAULT_CLASS_11_CONFIG,
+  marks: c11ScienceMarks,
+});
+assert.equal(c11Payload.total.max, 1000);
+assert.equal(c11Payload.subjects.length, 6);
+assert.equal(c11Payload.subjects[5].isAggregate, false);
+assert.equal(c11Payload.subjects[2].halfYearly.theory, 48);
+assert.equal(c11Payload.subjects[2].halfYearly.practical, 25);
+assert.equal(c11Payload.subjects[2].halfYearly.obtain, 73);
 
 console.log("ALL RESULTS UNIT & ACCEPTANCE TESTS PASSED");

@@ -104,6 +104,9 @@ function Dropdown({
 export default function ResultSearch({ onResult }: ResultSearchProps) {
   const [sessions, setSessions] = useState<string[]>([]);
   const [allClasses, setAllClasses] = useState<string[]>([]);
+  const [publishedBatches, setPublishedBatches] = useState<
+    Array<{ session: string; class_no: number }>
+  >([]);
   const [form, setForm] = useState<ResultForm>({
     studentName: "",
     rollNo: "",
@@ -121,15 +124,26 @@ export default function ResultSearch({ onResult }: ResultSearchProps) {
         const data = (payload.data ?? {}) as {
           sessions?: string[];
           classes?: number[];
+          batches?: Array<{ session: string; class_no: number }>;
         };
         const nextSessions = data.sessions ?? [];
         const nextClasses = (data.classes ?? []).map(String);
+        const nextBatches = data.batches ?? [];
         setSessions(nextSessions);
         setAllClasses(nextClasses);
-        setForm((current) => ({
-          ...current,
-          session: current.session || nextSessions[0] || "",
-        }));
+        setPublishedBatches(nextBatches);
+        setForm((current) => {
+          const nextSession = current.session || nextSessions[0] || "";
+          const sessionClasses = nextBatches
+            .filter((b) => b.session === nextSession)
+            .map((b) => String(b.class_no));
+          return {
+            ...current,
+            session: nextSession,
+            studentClass:
+              current.studentClass || (sessionClasses.length === 1 ? sessionClasses[0] : ""),
+          };
+        });
       })
       .catch(() => {
         setError("Unable to load published sessions and classes.");
@@ -137,8 +151,40 @@ export default function ResultSearch({ onResult }: ResultSearchProps) {
       .finally(() => setOptionsLoaded(true));
   }, []);
 
+  const visibleClasses = (() => {
+    if (!form.session || publishedBatches.length === 0) return allClasses;
+    const forSession = [
+      ...new Set(
+        publishedBatches
+          .filter((b) => b.session === form.session)
+          .map((b) => b.class_no)
+      ),
+    ]
+      .sort((a, b) => a - b)
+      .map(String);
+    return forSession.length > 0 ? forSession : allClasses;
+  })();
+
   const update = (field: keyof ResultForm, value: string) => {
-    setForm((f) => ({ ...f, [field]: value }));
+    setForm((f) => {
+      if (field === "session") {
+        const forNewSession = publishedBatches
+          .filter((b) => b.session === value)
+          .map((b) => String(b.class_no));
+        const keepsClass =
+          forNewSession.length === 0 || forNewSession.includes(f.studentClass);
+        return {
+          ...f,
+          session: value,
+          studentClass: keepsClass
+            ? f.studentClass
+            : forNewSession.length === 1
+              ? forNewSession[0]
+              : "",
+        };
+      }
+      return { ...f, [field]: value };
+    });
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -275,7 +321,7 @@ export default function ResultSearch({ onResult }: ResultSearchProps) {
               label="Class"
               icon={<Layers size={14} className="text-[#B60F17]" />}
               value={form.studentClass}
-              options={allClasses}
+              options={visibleClasses}
               placeholder={optionsLoaded ? "Select Class" : "Loading classes..."}
               disabled={noPublishedResults}
               formatOption={(v) => `Class ${v}`}
@@ -397,7 +443,7 @@ export default function ResultSearch({ onResult }: ResultSearchProps) {
           </div>
           <p className="leading-relaxed text-amber-900/85">
             After your marksheet opens, click <strong>Print / Download PDF</strong> and choose{" "}
-            <em>Save as PDF</em> in A4 Portrait mode.
+            <em>Save as PDF</em> (A4 Landscape for Class 9 &amp; 11, A4 Portrait for other classes).
           </p>
           <p className="flex items-start gap-1.5 border-t border-amber-200/70 pt-2 text-[11px] text-amber-900/80">
             <HelpCircle size={13} className="mt-0.5 shrink-0" />

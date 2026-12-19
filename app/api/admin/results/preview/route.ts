@@ -1,12 +1,12 @@
 import { fail, ok } from "@/lib/http";
 import { requireAdmin } from "@/lib/auth";
-import { queryOne } from "@/lib/db";
-import { detectResultWorkbookClass, parseResultWorkbook } from "@/lib/results";
+import { query } from "@/lib/db";
 import {
-  SESSION_REGEX,
-  getResultSettings,
-  getSubjectConfig,
-} from "@/lib/results-db";
+  getDefaultSubjectConfigForClass,
+  normalizeSessionValue,
+  parseUniversalResultWorkbook,
+} from "@/lib/results";
+import { getAllSubjectConfigsMap, getResultSettings } from "@/lib/results-db";
 
 export async function POST(request: Request) {
   const { session, error } = await requireAdmin();
@@ -15,8 +15,8 @@ export async function POST(request: Request) {
   try {
     const form = await request.formData();
     const file = form.get("file");
-    const classNo = Number(form.get("class"));
-    const resultSession = String(form.get("session") ?? "").trim();
+    const rawSession = String(form.get("session") ?? "").trim();
+    const defaultSession = rawSession ? normalizeSessionValue(rawSession) : "";
 
     if (
       !(file instanceof File) ||
@@ -27,61 +27,115 @@ export async function POST(request: Request) {
       return fail("Upload a valid .xlsx file up to 5 MB.");
     }
 
-    if (!SESSION_REGEX.test(resultSession) || !Number.isInteger(classNo) || classNo <= 0) {
-      return fail("Valid session and class are required.");
+    if (rawSession && !defaultSession) {
+      return fail("Enter Academic Session in YYYY-YY format (e.g. 2025-26).");
     }
 
-    const workbookBuffer = await file.arrayBuffer();
-    const detectedClass = detectResultWorkbookClass(workbookBuffer);
+    const [workbookBuffer, settings, configsByClass] = await Promise.all([
+      file.arrayBuffer(),
+      getResultSettings(),
+      getAllSubjectConfigsMap(),
+    ]);
 
-    const config = await getSubjectConfig(classNo);
-    if (config.length === 0) {
-      return fail(`Class ${classNo} is not configured in result_subject_config.`);
-    }
+    const parsed = parseUniversalResultWorkbook(workbookBuffer, {
+      defaultSession: defaultSession ?? "",
+      getConfigForClass: (classNo) =>
+        configsByClass[classNo] ?? getDefaultSubjectConfigForClass(classNo),
+      passPercentage: settings.passPercentage,
+      minSubjectPercentage: settings.minSubjectPercentage,
+    });
 
-    const settings = await getResultSettings();
-    const rows = parseResultWorkbook(
-      workbookBuffer,
-      classNo,
-      config,
-      settings.passPercentage,
-      settings.minSubjectPercentage
-    );
-
-    if (rows.length === 0) {
+    if (parsed.rows.length === 0) {
       return fail("No student rows were found in the uploaded Excel sheet.");
     }
 
-    const existingBatch = await queryOne<{
+    if (!defaultSession && !parsed.hasSessionColumn) {
+      return fail("Select or enter a Default Academic Session (e.g. 2025-26) before uploading.");
+    }
+
+    const batchRows = await query<{
       id: number;
+      session: string;
+      class_no: number;
       is_published: number;
       imported_rows: number;
-    }>("SELECT id, is_published, imported_rows FROM result_batches WHERE session = ? AND class_no = ?", [
-      resultSession,
-      classNo,
-    ]);
+    }>("SELECT id, session, class_no, is_published, imported_rows FROM result_batches");
+
+    const batchMap = new Map(
+      batchRows.map((b) => [`${b.session}::${Number(b.class_no)}`, b])
+    );
+
+    const breakdownMap = new Map<
+      string,
+      {
+        session: string;
+        class_no: number;
+        total: number;
+        valid: number;
+        warnings: number;
+        errors: number;
+        existingBatch: {
+          id: number;
+          is_published: boolean;
+          imported_rows: number;
+        } | null;
+      }
+    >();
+
+    for (const row of parsed.rows) {
+      const key = `${row.session || "?"}::${row.class_no}`;
+      let entry = breakdownMap.get(key);
+      if (!entry) {
+        const existing =
+          row.session && row.class_no > 0
+            ? batchMap.get(`${row.session}::${row.class_no}`)
+            : undefined;
+        entry = {
+          session: row.session || defaultSession || "",
+          class_no: row.class_no,
+          total: 0,
+          valid: 0,
+          warnings: 0,
+          errors: 0,
+          existingBatch: existing
+            ? {
+                id: existing.id,
+                is_published: Boolean(existing.is_published),
+                imported_rows: Number(existing.imported_rows),
+              }
+            : null,
+        };
+        breakdownMap.set(key, entry);
+      }
+      entry.total += 1;
+      if (row.errors.length > 0) entry.errors += 1;
+      else {
+        entry.valid += 1;
+        if (row.warnings.length > 0) entry.warnings += 1;
+      }
+    }
+
+    const classBreakdown = [...breakdownMap.values()].sort(
+      (a, b) => b.session.localeCompare(a.session) || a.class_no - b.class_no
+    );
 
     return ok({
-      rows,
+      rows: parsed.rows,
       summary: {
-        total: rows.length,
-        valid: rows.filter((r) => r.errors.length === 0).length,
-        warnings: rows.filter((r) => r.errors.length === 0 && r.warnings.length > 0).length,
-        errors: rows.filter((r) => r.errors.length > 0).length,
+        total: parsed.rows.length,
+        valid: parsed.rows.filter((r) => r.errors.length === 0).length,
+        warnings: parsed.rows.filter((r) => r.errors.length === 0 && r.warnings.length > 0).length,
+        errors: parsed.rows.filter((r) => r.errors.length > 0).length,
       },
-      detectedClass: detectedClass && detectedClass !== classNo ? detectedClass : null,
-      effectiveClass: classNo,
+      classes: classBreakdown,
+      detectedClasses: parsed.detectedClasses,
+      detectedSessions: parsed.detectedSessions,
+      hasSessionColumn: parsed.hasSessionColumn,
+      detectedTitleSession: parsed.detectedTitleSession,
       filename: file.name,
-      existingBatch: existingBatch
-        ? {
-            id: existingBatch.id,
-            is_published: Boolean(existingBatch.is_published),
-            imported_rows: Number(existingBatch.imported_rows),
-          }
-        : null,
     });
   } catch (err) {
     console.error("Result preview error:", err);
-    return fail("Unable to parse the Excel file. Ensure it matches the template layout.", 400);
+    return fail("Unable to parse the Excel file. Ensure it matches the universal proforma.", 400);
   }
 }

@@ -1,20 +1,27 @@
 import { fail, ok } from "@/lib/http";
 import { query, queryOne } from "@/lib/db";
 import {
-  computeDivision,
-  computeMaxTotals,
+  EXAMS,
+  buildResultDataFromRecord,
   formatMysqlDate,
   normalizeName,
   type Exam,
+  type ParsedMark,
 } from "@/lib/results";
-import { SESSION_REGEX, getResultSettings, getSubjectConfig } from "@/lib/results-db";
-import type { ResultSubject } from "@/app/student-corner/result/types";
+import {
+  SESSION_REGEX,
+  ensureResultsSchema,
+  getResultSettings,
+  getSubjectConfig,
+} from "@/lib/results-db";
 
 type MarkRow = {
   exam_type: Exam;
   subject_key: string;
   marks: number | null;
   is_absent: number;
+  practical_marks: number | null;
+  is_practical_absent: number;
 };
 
 const hits = new Map<string, { count: number; until: number }>();
@@ -65,8 +72,11 @@ export async function POST(request: Request) {
     return missing();
   }
 
+  await ensureResultsSchema();
+
   const student = await queryOne<{
     id: number;
+    stream: string | null;
     name: string;
     father_name: string | null;
     mother_name: string | null;
@@ -99,7 +109,7 @@ export async function POST(request: Request) {
     getSubjectConfig(classNo),
     getResultSettings(),
     query<MarkRow>(
-      "SELECT exam_type, subject_key, marks, is_absent FROM result_marks WHERE student_id = ?",
+      "SELECT exam_type, subject_key, marks, is_absent, practical_marks, is_practical_absent FROM result_marks WHERE student_id = ?",
       [student.id]
     ),
     queryOne<{ class_rank: number }>(
@@ -108,77 +118,54 @@ export async function POST(request: Request) {
     ),
   ]);
 
-  const markMap = new Map<string, MarkRow>();
+  const marks: Record<Exam, Record<string, ParsedMark>> = {
+    monthly: {},
+    half_yearly: {},
+    annual: {},
+  };
+  for (const exam of EXAMS) {
+    for (const s of config) {
+      marks[exam][s.subject_key] = {
+        marks: null,
+        is_absent: false,
+        practical_marks: null,
+        is_practical_absent: false,
+      };
+    }
+  }
   for (const m of markRows) {
-    markMap.set(`${m.exam_type}:${m.subject_key}`, m);
+    marks[m.exam_type][m.subject_key] = {
+      marks: m.is_absent || m.marks === null ? null : Number(m.marks),
+      is_absent: Boolean(m.is_absent),
+      practical_marks:
+        m.is_practical_absent || m.practical_marks === null
+          ? null
+          : Number(m.practical_marks),
+      is_practical_absent: Boolean(m.is_practical_absent),
+    };
   }
 
-  const subjects: ResultSubject[] = config.map((subjectCfg) => {
-    const buildExamCell = (exam: Exam, maxVal: number) => {
-      const m = markMap.get(`${exam}:${subjectCfg.subject_key}`);
-      if (!m) {
-        return { max: maxVal, obtain: null, isAbsent: false };
-      }
-      if (m.is_absent) {
-        return { max: maxVal, obtain: null, isAbsent: true };
-      }
-      return {
-        max: maxVal,
-        obtain: m.marks === null ? null : Number(m.marks),
-        isAbsent: false,
-      };
-    };
-
-    const monthly = buildExamCell("monthly", subjectCfg.monthly_max);
-    const halfYearly = buildExamCell("half_yearly", subjectCfg.half_yearly_max);
-    const annual = buildExamCell("annual", subjectCfg.annual_max);
-
-    const hasAnyNumeric =
-      monthly.obtain !== null || halfYearly.obtain !== null || annual.obtain !== null;
-    const totalObtain = hasAnyNumeric
-      ? (monthly.obtain ?? 0) + (halfYearly.obtain ?? 0) + (annual.obtain ?? 0)
-      : null;
-
-    return {
-      subject: subjectCfg.subject_name,
-      monthly,
-      halfYearly,
-      annual,
-      total: {
-        max: subjectCfg.monthly_max + subjectCfg.half_yearly_max + subjectCfg.annual_max,
-        obtain: totalObtain,
-        isAbsent: false,
-      },
-    };
-  });
-
-  const maxTotals = computeMaxTotals(config);
-  const percentage = Number(student.percentage);
-  const division = computeDivision(percentage, student.result);
-
-  return ok({
-    schoolName: settings.schoolName,
-    studentName: student.name,
-    fatherName: student.father_name ?? "",
-    motherName: student.mother_name ?? "",
-    registrationNo: student.register_no ?? "",
-    dateOfBirth: formatMysqlDate(student.dob),
-    class: String(classNo),
-    rollNo: String(roll),
-    session,
-    subjects,
-    exams: {
-      MONTHLY: { max: maxTotals.monthly, obtain: Number(student.monthly_total) },
-      HALF_YEARLY: { max: maxTotals.half_yearly, obtain: Number(student.half_yearly_total) },
-      ANNUAL: { max: maxTotals.annual, obtain: Number(student.annual_total) },
-    },
-    total: {
-      max: maxTotals.grand,
-      obtain: Number(student.grand_total),
-      percentage,
-      status: student.result,
-      division,
+  return ok(
+    buildResultDataFromRecord({
+      schoolName: settings.schoolName,
+      session,
+      classNo,
+      stream: student.stream ?? null,
+      rollNo: roll,
+      registerNo: student.register_no,
+      studentName: student.name,
+      fatherName: student.father_name,
+      motherName: student.mother_name,
+      dateOfBirth: formatMysqlDate(student.dob),
+      monthlyTotal: Number(student.monthly_total),
+      halfYearlyTotal: Number(student.half_yearly_total),
+      annualTotal: Number(student.annual_total),
+      grandTotal: Number(student.grand_total),
+      percentage: Number(student.percentage),
+      result: student.result,
       rank: rankRow ? Number(rankRow.class_rank) : null,
-    },
-  });
+      config,
+      marks,
+    })
+  );
 }
