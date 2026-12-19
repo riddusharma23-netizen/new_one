@@ -890,14 +890,14 @@ WHERE class_no = 9
 INSERT IGNORE INTO result_subject_config
   (class_no, subject_key, subject_name, display_order, monthly_max, half_yearly_max, annual_max, half_yearly_practical_max, annual_practical_max, is_aggregate, stream)
 VALUES
-  (9, 'hindi',             'हिन्दी',            1, 30, 70, 70, 0, 0, 1, NULL),
-  (9, 'english',           'अंग्रेजी',          2, 30, 70, 70, 0, 0, 1, NULL),
-  (9, 'math_home_science', 'गणित/गृह विज्ञान', 3, 30, 70, 70, 0, 0, 1, NULL),
-  (9, 'social_science',    'सामाजिक विज्ञान',   4, 30, 70, 70, 0, 0, 1, NULL),
-  (9, 'science',           'विज्ञान',           5, 30, 70, 70, 0, 0, 1, NULL),
-  (9, 'art',               'कला',              6, 30, 70, 70, 0, 0, 1, NULL);
+  (9, 'hindi',             'Hindi',             1, 30, 70, 70, 0, 0, 1, NULL),
+  (9, 'english',           'English',           2, 30, 70, 70, 0, 0, 1, NULL),
+  (9, 'math_home_science', 'Math/Home Science', 3, 30, 70, 70, 0, 0, 1, NULL),
+  (9, 'social_science',    'Social Science',    4, 30, 70, 70, 0, 0, 1, NULL),
+  (9, 'science',           'Science',           5, 30, 70, 70, 0, 0, 1, NULL),
+  (9, 'art',               'Art',               6, 30, 70, 70, 0, 0, 1, NULL);
 
--- Class 11 subject configuration (Science & Arts streams + Theory/Practical + Naitik/Khel outside 1000 total)
+-- Class 11 subject configuration (Science & Arts streams + Theory/Practical + Moral/Sports outside 1000 total)
 DELETE FROM result_subject_config
 WHERE class_no = 11
   AND NOT EXISTS (SELECT 1 FROM result_subject_config r11 WHERE r11.class_no = 11 AND r11.subject_key = 'physics');
@@ -905,16 +905,16 @@ WHERE class_no = 11
 INSERT IGNORE INTO result_subject_config
   (class_no, subject_key, subject_name, display_order, monthly_max, half_yearly_max, annual_max, half_yearly_practical_max, annual_practical_max, is_aggregate, stream)
 VALUES
-  (11, 'hindi',        'हिन्दी',                   1, 0, 100, 100,  0,  0, 1, 'common'),
-  (11, 'english',      'अंग्रेजी',                 2, 0, 100, 100,  0,  0, 1, 'common'),
-  (11, 'physics',      'भौतिक विज्ञान',           3, 0, 100, 100, 30, 30, 1, 'science'),
-  (11, 'chemistry',    'रसायन विज्ञान',           4, 0, 100, 100, 30, 30, 1, 'science'),
-  (11, 'mathematics',  'गणित',                    5, 0, 100, 100,  0,  0, 1, 'science_math'),
-  (11, 'biology',      'जीव विज्ञान',             6, 0, 100, 100, 30, 30, 1, 'science_bio'),
-  (11, 'sociology',    'समाज शास्त्र',             7, 0, 100, 100,  0,  0, 1, 'arts'),
-  (11, 'home_science', 'गृह विज्ञान',              8, 0, 100, 100, 30, 30, 1, 'arts'),
-  (11, 'art',          'कला',                     9, 0, 100, 100,  0,  0, 1, 'arts'),
-  (11, 'naitik_khel',  'नै. खेल एवं शारी. शिक्षा', 10, 0, 100, 100, 30, 30, 0, 'common');
+  (11, 'hindi',        'Hindi',                              1, 0, 100, 100,  0,  0, 1, 'common'),
+  (11, 'english',      'English',                            2, 0, 100, 100,  0,  0, 1, 'common'),
+  (11, 'physics',      'Physics',                            3, 0, 100, 100, 30, 30, 1, 'science'),
+  (11, 'chemistry',    'Chemistry',                          4, 0, 100, 100, 30, 30, 1, 'science'),
+  (11, 'mathematics',  'Mathematics',                        5, 0, 100, 100,  0,  0, 1, 'science_math'),
+  (11, 'biology',      'Biology',                            6, 0, 100, 100, 30, 30, 1, 'science_bio'),
+  (11, 'sociology',    'Sociology',                          7, 0, 100, 100,  0,  0, 1, 'arts'),
+  (11, 'home_science', 'Home Science',                       8, 0, 100, 100, 30, 30, 1, 'arts'),
+  (11, 'art',          'Art',                                9, 0, 100, 100,  0,  0, 1, 'arts'),
+  (11, 'naitik_khel',  'Moral, Sports & Physical Education', 10, 0, 100, 100, 30, 30, 0, 'common');
 
 
 -- =====================================================================

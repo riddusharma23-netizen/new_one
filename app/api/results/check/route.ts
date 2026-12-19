@@ -1,6 +1,7 @@
 import { fail, ok } from "@/lib/http";
 import { query, queryOne } from "@/lib/db";
 import {
+  EXCLUDED_PUBLIC_RESULT_CLASSES,
   EXAMS,
   buildResultDataFromRecord,
   formatMysqlDate,
@@ -67,6 +68,7 @@ export async function POST(request: Request) {
     roll <= 0 ||
     !Number.isInteger(classNo) ||
     classNo <= 0 ||
+    (EXCLUDED_PUBLIC_RESULT_CLASSES as readonly number[]).includes(classNo) ||
     !SESSION_REGEX.test(session)
   ) {
     return missing();

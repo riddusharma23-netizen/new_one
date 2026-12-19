@@ -17,6 +17,10 @@ import {
   ShieldCheck,
   User,
 } from "lucide-react";
+import {
+  EXCLUDED_PUBLIC_RESULT_CLASSES,
+  PUBLIC_RESULT_CLASSES,
+} from "@/lib/results";
 import type { ResultData } from "./types";
 
 interface ResultForm {
@@ -103,10 +107,10 @@ function Dropdown({
 
 export default function ResultSearch({ onResult }: ResultSearchProps) {
   const [sessions, setSessions] = useState<string[]>([]);
-  const [allClasses, setAllClasses] = useState<string[]>([]);
-  const [publishedBatches, setPublishedBatches] = useState<
-    Array<{ session: string; class_no: number }>
-  >([]);
+  const [publishedSessions, setPublishedSessions] = useState<string[]>([]);
+  const [allClasses, setAllClasses] = useState<string[]>(
+    PUBLIC_RESULT_CLASSES.map(String)
+  );
   const [form, setForm] = useState<ResultForm>({
     studentName: "",
     rollNo: "",
@@ -123,25 +127,46 @@ export default function ResultSearch({ onResult }: ResultSearchProps) {
       .then((payload) => {
         const data = (payload.data ?? {}) as {
           sessions?: string[];
+          allSessions?: string[];
+          publishedSessions?: string[];
           classes?: number[];
-          batches?: Array<{ session: string; class_no: number }>;
+          allClasses?: number[];
         };
-        const nextSessions = data.sessions ?? [];
-        const nextClasses = (data.classes ?? []).map(String);
-        const nextBatches = data.batches ?? [];
+        const rawSessions =
+          data.allSessions && data.allSessions.length > 0
+            ? data.allSessions
+            : (data.sessions ?? []);
+        const nextSessions = [...new Set(rawSessions)].sort((a, b) =>
+          b.localeCompare(a)
+        );
+        const nextPublishedSessions = data.publishedSessions ?? nextSessions;
+        const rawClasses =
+          data.allClasses && data.allClasses.length > 0
+            ? data.allClasses
+            : data.classes && data.classes.length > 0
+              ? data.classes
+              : [...PUBLIC_RESULT_CLASSES];
+        const nextClasses = [...new Set(rawClasses.map(Number))]
+          .filter(
+            (c) =>
+              Number.isInteger(c) &&
+              c > 0 &&
+              !(EXCLUDED_PUBLIC_RESULT_CLASSES as readonly number[]).includes(c)
+          )
+          .sort((a, b) => a - b)
+          .map(String);
+
         setSessions(nextSessions);
+        setPublishedSessions(nextPublishedSessions);
         setAllClasses(nextClasses);
-        setPublishedBatches(nextBatches);
         setForm((current) => {
           const nextSession = current.session || nextSessions[0] || "";
-          const sessionClasses = nextBatches
-            .filter((b) => b.session === nextSession)
-            .map((b) => String(b.class_no));
+          const keepsClass =
+            Boolean(current.studentClass) && nextClasses.includes(current.studentClass);
           return {
             ...current,
             session: nextSession,
-            studentClass:
-              current.studentClass || (sessionClasses.length === 1 ? sessionClasses[0] : ""),
+            studentClass: keepsClass ? current.studentClass : "",
           };
         });
       })
@@ -151,40 +176,10 @@ export default function ResultSearch({ onResult }: ResultSearchProps) {
       .finally(() => setOptionsLoaded(true));
   }, []);
 
-  const visibleClasses = (() => {
-    if (!form.session || publishedBatches.length === 0) return allClasses;
-    const forSession = [
-      ...new Set(
-        publishedBatches
-          .filter((b) => b.session === form.session)
-          .map((b) => b.class_no)
-      ),
-    ]
-      .sort((a, b) => a - b)
-      .map(String);
-    return forSession.length > 0 ? forSession : allClasses;
-  })();
+  const visibleClasses = allClasses;
 
   const update = (field: keyof ResultForm, value: string) => {
-    setForm((f) => {
-      if (field === "session") {
-        const forNewSession = publishedBatches
-          .filter((b) => b.session === value)
-          .map((b) => String(b.class_no));
-        const keepsClass =
-          forNewSession.length === 0 || forNewSession.includes(f.studentClass);
-        return {
-          ...f,
-          session: value,
-          studentClass: keepsClass
-            ? f.studentClass
-            : forNewSession.length === 1
-              ? forNewSession[0]
-              : "",
-        };
-      }
-      return { ...f, [field]: value };
-    });
+    setForm((f) => ({ ...f, [field]: value }));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -243,7 +238,7 @@ export default function ResultSearch({ onResult }: ResultSearchProps) {
     }
   };
 
-  const noPublishedResults = optionsLoaded && sessions.length === 0;
+  const noPublishedResults = optionsLoaded && publishedSessions.length === 0;
 
   return (
     <div className="grid gap-6 lg:grid-cols-12">
@@ -417,8 +412,8 @@ export default function ResultSearch({ onResult }: ResultSearchProps) {
               Published Sessions
             </p>
             <div className="mt-2 flex flex-wrap gap-1.5">
-              {sessions.length > 0 ? (
-                sessions.map((s) => (
+              {publishedSessions.length > 0 ? (
+                publishedSessions.map((s) => (
                   <span
                     key={s}
                     className="inline-flex items-center gap-1 rounded-lg bg-emerald-100/80 px-2.5 py-1 text-xs font-bold text-emerald-800"

@@ -16,6 +16,12 @@ export const SUBJECTS = [
 
 export const ALL_CLASSES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] as const;
 
+export const EXCLUDED_PUBLIC_RESULT_CLASSES = [8, 10, 12] as const;
+
+export const PUBLIC_RESULT_CLASSES = ALL_CLASSES.filter(
+  (c) => !(EXCLUDED_PUBLIC_RESULT_CLASSES as readonly number[]).includes(c)
+);
+
 export const EXAMS = ["monthly", "half_yearly", "annual"] as const;
 export type Exam = (typeof EXAMS)[number];
 
@@ -74,25 +80,25 @@ export const DEFAULT_SUBJECT_CONFIG: SubjectConfig[] = [
 ];
 
 export const DEFAULT_CLASS_9_CONFIG: SubjectConfig[] = [
-  { subject_key: "hindi", subject_name: "हिन्दी", display_order: 1, monthly_max: 30, half_yearly_max: 70, annual_max: 70, half_yearly_practical_max: 0, annual_practical_max: 0, is_aggregate: true },
-  { subject_key: "english", subject_name: "अंग्रेजी", display_order: 2, monthly_max: 30, half_yearly_max: 70, annual_max: 70, half_yearly_practical_max: 0, annual_practical_max: 0, is_aggregate: true },
-  { subject_key: "math_home_science", subject_name: "गणित/गृह विज्ञान", display_order: 3, monthly_max: 30, half_yearly_max: 70, annual_max: 70, half_yearly_practical_max: 0, annual_practical_max: 0, is_aggregate: true },
-  { subject_key: "social_science", subject_name: "सामाजिक विज्ञान", display_order: 4, monthly_max: 30, half_yearly_max: 70, annual_max: 70, half_yearly_practical_max: 0, annual_practical_max: 0, is_aggregate: true },
-  { subject_key: "science", subject_name: "विज्ञान", display_order: 5, monthly_max: 30, half_yearly_max: 70, annual_max: 70, half_yearly_practical_max: 0, annual_practical_max: 0, is_aggregate: true },
-  { subject_key: "art", subject_name: "कला", display_order: 6, monthly_max: 30, half_yearly_max: 70, annual_max: 70, half_yearly_practical_max: 0, annual_practical_max: 0, is_aggregate: true },
+  { subject_key: "hindi", subject_name: "Hindi", display_order: 1, monthly_max: 30, half_yearly_max: 70, annual_max: 70, half_yearly_practical_max: 0, annual_practical_max: 0, is_aggregate: true },
+  { subject_key: "english", subject_name: "English", display_order: 2, monthly_max: 30, half_yearly_max: 70, annual_max: 70, half_yearly_practical_max: 0, annual_practical_max: 0, is_aggregate: true },
+  { subject_key: "math_home_science", subject_name: "Math/Home Science", display_order: 3, monthly_max: 30, half_yearly_max: 70, annual_max: 70, half_yearly_practical_max: 0, annual_practical_max: 0, is_aggregate: true },
+  { subject_key: "social_science", subject_name: "Social Science", display_order: 4, monthly_max: 30, half_yearly_max: 70, annual_max: 70, half_yearly_practical_max: 0, annual_practical_max: 0, is_aggregate: true },
+  { subject_key: "science", subject_name: "Science", display_order: 5, monthly_max: 30, half_yearly_max: 70, annual_max: 70, half_yearly_practical_max: 0, annual_practical_max: 0, is_aggregate: true },
+  { subject_key: "art", subject_name: "Art", display_order: 6, monthly_max: 30, half_yearly_max: 70, annual_max: 70, half_yearly_practical_max: 0, annual_practical_max: 0, is_aggregate: true },
 ];
 
 export const DEFAULT_CLASS_11_CONFIG: SubjectConfig[] = [
-  { subject_key: "hindi", subject_name: "हिन्दी", display_order: 1, monthly_max: 0, half_yearly_max: 100, annual_max: 100, half_yearly_practical_max: 0, annual_practical_max: 0, is_aggregate: true, stream: "common" },
-  { subject_key: "english", subject_name: "अंग्रेजी", display_order: 2, monthly_max: 0, half_yearly_max: 100, annual_max: 100, half_yearly_practical_max: 0, annual_practical_max: 0, is_aggregate: true, stream: "common" },
-  { subject_key: "physics", subject_name: "भौतिक विज्ञान", display_order: 3, monthly_max: 0, half_yearly_max: 100, annual_max: 100, half_yearly_practical_max: 30, annual_practical_max: 30, is_aggregate: true, stream: "science" },
-  { subject_key: "chemistry", subject_name: "रसायन विज्ञान", display_order: 4, monthly_max: 0, half_yearly_max: 100, annual_max: 100, half_yearly_practical_max: 30, annual_practical_max: 30, is_aggregate: true, stream: "science" },
-  { subject_key: "mathematics", subject_name: "गणित", display_order: 5, monthly_max: 0, half_yearly_max: 100, annual_max: 100, half_yearly_practical_max: 0, annual_practical_max: 0, is_aggregate: true, stream: "science_math" },
-  { subject_key: "biology", subject_name: "जीव विज्ञान", display_order: 6, monthly_max: 0, half_yearly_max: 100, annual_max: 100, half_yearly_practical_max: 30, annual_practical_max: 30, is_aggregate: true, stream: "science_bio" },
-  { subject_key: "sociology", subject_name: "समाज शास्त्र", display_order: 7, monthly_max: 0, half_yearly_max: 100, annual_max: 100, half_yearly_practical_max: 0, annual_practical_max: 0, is_aggregate: true, stream: "arts" },
-  { subject_key: "home_science", subject_name: "गृह विज्ञान", display_order: 8, monthly_max: 0, half_yearly_max: 100, annual_max: 100, half_yearly_practical_max: 30, annual_practical_max: 30, is_aggregate: true, stream: "arts" },
-  { subject_key: "art", subject_name: "कला", display_order: 9, monthly_max: 0, half_yearly_max: 100, annual_max: 100, half_yearly_practical_max: 0, annual_practical_max: 0, is_aggregate: true, stream: "arts" },
-  { subject_key: "naitik_khel", subject_name: "नै. खेल एवं शारी. शिक्षा", display_order: 10, monthly_max: 0, half_yearly_max: 100, annual_max: 100, half_yearly_practical_max: 30, annual_practical_max: 30, is_aggregate: false, stream: "common" },
+  { subject_key: "hindi", subject_name: "Hindi", display_order: 1, monthly_max: 0, half_yearly_max: 100, annual_max: 100, half_yearly_practical_max: 0, annual_practical_max: 0, is_aggregate: true, stream: "common" },
+  { subject_key: "english", subject_name: "English", display_order: 2, monthly_max: 0, half_yearly_max: 100, annual_max: 100, half_yearly_practical_max: 0, annual_practical_max: 0, is_aggregate: true, stream: "common" },
+  { subject_key: "physics", subject_name: "Physics", display_order: 3, monthly_max: 0, half_yearly_max: 100, annual_max: 100, half_yearly_practical_max: 30, annual_practical_max: 30, is_aggregate: true, stream: "science" },
+  { subject_key: "chemistry", subject_name: "Chemistry", display_order: 4, monthly_max: 0, half_yearly_max: 100, annual_max: 100, half_yearly_practical_max: 30, annual_practical_max: 30, is_aggregate: true, stream: "science" },
+  { subject_key: "mathematics", subject_name: "Mathematics", display_order: 5, monthly_max: 0, half_yearly_max: 100, annual_max: 100, half_yearly_practical_max: 0, annual_practical_max: 0, is_aggregate: true, stream: "science_math" },
+  { subject_key: "biology", subject_name: "Biology", display_order: 6, monthly_max: 0, half_yearly_max: 100, annual_max: 100, half_yearly_practical_max: 30, annual_practical_max: 30, is_aggregate: true, stream: "science_bio" },
+  { subject_key: "sociology", subject_name: "Sociology", display_order: 7, monthly_max: 0, half_yearly_max: 100, annual_max: 100, half_yearly_practical_max: 0, annual_practical_max: 0, is_aggregate: true, stream: "arts" },
+  { subject_key: "home_science", subject_name: "Home Science", display_order: 8, monthly_max: 0, half_yearly_max: 100, annual_max: 100, half_yearly_practical_max: 30, annual_practical_max: 30, is_aggregate: true, stream: "arts" },
+  { subject_key: "art", subject_name: "Art", display_order: 9, monthly_max: 0, half_yearly_max: 100, annual_max: 100, half_yearly_practical_max: 0, annual_practical_max: 0, is_aggregate: true, stream: "arts" },
+  { subject_key: "naitik_khel", subject_name: "Moral, Sports & Physical Education", display_order: 10, monthly_max: 0, half_yearly_max: 100, annual_max: 100, half_yearly_practical_max: 30, annual_practical_max: 30, is_aggregate: false, stream: "common" },
 ];
 
 export function getDefaultSubjectConfigForClass(classNo: number): SubjectConfig[] {
