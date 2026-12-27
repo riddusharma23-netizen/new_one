@@ -1259,8 +1259,8 @@ function parseRowMarksAndTotals(
 
         if (
           limits.flexiblePractical &&
-          nextCell.marks !== null &&
-          nextCell.practical_marks !== null &&
+          nextCell.marks != null &&
+          nextCell.practical_marks != null &&
           nextCell.marks + nextCell.practical_marks > limits.totalMax
         ) {
           errors.push(

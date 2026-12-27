@@ -546,8 +546,8 @@ export function StudentFormModal({
 
         if (
           limits.flexiblePractical &&
-          nextMark.marks !== null &&
-          nextMark.practical_marks !== null &&
+          nextMark.marks != null &&
+          nextMark.practical_marks != null &&
           nextMark.marks + nextMark.practical_marks > limits.totalMax
         ) {
           validationErrors.push(

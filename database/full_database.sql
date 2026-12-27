@@ -1263,7 +1263,296 @@ INSERT INTO result_subjects (result_id, exam_type, subject, max_marks, obtain_ma
 */
 
 -- ---------------------------------------------------------------------
--- 10.6 Initial Activity Log
+-- 10.6 Sample Class 9 & Class 11 Student Results (Session 2025-26)
+-- Valid MySQL/MariaDB replacement for the old seed_class9_class11_dummy.sql.
+-- Safe to re-run (uses INSERT IGNORE + matches students by roll_no).
+-- ---------------------------------------------------------------------
+INSERT IGNORE INTO result_batches
+  (session, class_no, is_published, original_filename, total_rows, imported_rows, skipped_rows, uploaded_by)
+VALUES
+  ('2025-26', 9,  1, 'class9_dummy_import.xlsx',  8, 8, 0, 1),
+  ('2025-26', 11, 1, 'class11_dummy_import.xlsx', 8, 8, 0, 1);
+
+UPDATE result_batches
+SET is_published = 1, total_rows = 8, imported_rows = 8, skipped_rows = 0
+WHERE session = '2025-26' AND class_no IN (9, 11) AND imported_rows = 0;
+
+INSERT IGNORE INTO result_students
+  (batch_id, session, class_no, roll_no, register_no, name, name_normalized,
+   father_name, mother_name, dob, monthly_total, half_yearly_total, annual_total,
+   grand_total, percentage, result, stream)
+SELECT rb.id, s.session, s.class_no, s.roll_no, s.register_no, s.name, LOWER(TRIM(s.name)),
+       s.father_name, s.mother_name, s.dob, s.monthly_total, s.half_yearly_total, s.annual_total,
+       s.grand_total, s.percentage, s.result, s.stream
+FROM (
+  SELECT '2025-26' AS session, 9 AS class_no, 1 AS roll_no, 'REG-901' AS register_no, 'Ankit Sharma' AS name, 'Rajesh Sharma' AS father_name, 'Sunita Sharma' AS mother_name, '2013-04-15' AS dob, 159.00 AS monthly_total, 364.00 AS half_yearly_total, 375.00 AS annual_total, 898.00 AS grand_total, 88.04 AS percentage, 'PASS' AS result, NULL AS stream UNION ALL
+  SELECT '2025-26' AS session, 9 AS class_no, 2 AS roll_no, 'REG-902' AS register_no, 'Priya Singh' AS name, 'Vijay Singh' AS father_name, 'Malti Singh' AS mother_name, '2013-05-20' AS dob, 147.00 AS monthly_total, 333.00 AS half_yearly_total, 345.00 AS annual_total, 825.00 AS grand_total, 80.88 AS percentage, 'PASS' AS result, NULL AS stream UNION ALL
+  SELECT '2025-26' AS session, 9 AS class_no, 3 AS roll_no, 'REG-903' AS register_no, 'Rohit Patel' AS name, 'Mahendra Patel' AS father_name, 'Kusum Patel' AS mother_name, '2013-06-10' AS dob, 127.00 AS monthly_total, 276.00 AS half_yearly_total, 288.00 AS annual_total, 691.00 AS grand_total, 67.75 AS percentage, 'PASS' AS result, NULL AS stream UNION ALL
+  SELECT '2025-26' AS session, 9 AS class_no, 4 AS roll_no, 'REG-904' AS register_no, 'Sneha Roy' AS name, 'Amit Roy' AS father_name, 'Sumitra Roy' AS mother_name, '2013-07-22' AS dob, 113.00 AS monthly_total, 245.00 AS half_yearly_total, 257.00 AS annual_total, 615.00 AS grand_total, 60.29 AS percentage, 'PASS' AS result, NULL AS stream UNION ALL
+  SELECT '2025-26' AS session, 9 AS class_no, 5 AS roll_no, 'REG-905' AS register_no, 'Aman Verma' AS name, 'Suresh Verma' AS father_name, 'Anju Verma' AS mother_name, '2013-08-05' AS dob, 64.00 AS monthly_total, 128.00 AS half_yearly_total, 141.00 AS annual_total, 333.00 AS grand_total, 32.65 AS percentage, 'FAIL' AS result, NULL AS stream UNION ALL
+  SELECT '2025-26' AS session, 9 AS class_no, 6 AS roll_no, 'REG-906' AS register_no, 'Kavya Menon' AS name, 'Kailash Menon' AS father_name, 'Sreela Menon' AS mother_name, '2013-09-12' AS dob, 56.00 AS monthly_total, 110.00 AS half_yearly_total, 121.00 AS annual_total, 287.00 AS grand_total, 28.14 AS percentage, 'FAIL' AS result, NULL AS stream UNION ALL
+  SELECT '2025-26' AS session, 9 AS class_no, 7 AS roll_no, 'REG-907' AS register_no, 'Divya Agarwal' AS name, 'Prakash Agarwal' AS father_name, 'Neelam Agarwal' AS mother_name, '2013-10-18' AS dob, 45.00 AS monthly_total, 88.00 AS half_yearly_total, 97.00 AS annual_total, 230.00 AS grand_total, 22.55 AS percentage, 'FAIL' AS result, NULL AS stream UNION ALL
+  SELECT '2025-26' AS session, 9 AS class_no, 8 AS roll_no, 'REG-908' AS register_no, 'Arjun Singh' AS name, 'Raghubir Singh' AS father_name, 'Kamlesh Singh' AS mother_name, '2013-11-30' AS dob, 27.00 AS monthly_total, 53.00 AS half_yearly_total, 61.00 AS annual_total, 141.00 AS grand_total, 13.82 AS percentage, 'FAIL' AS result, NULL AS stream UNION ALL
+  SELECT '2025-26' AS session, 11 AS class_no, 1 AS roll_no, 'REG-1101' AS register_no, 'Rohit Science' AS name, 'Prakash Science' AS father_name, 'Reema Science' AS mother_name, '2007-03-15' AS dob, 0.00 AS monthly_total, 405.00 AS half_yearly_total, 418.00 AS annual_total, 823.00 AS grand_total, 82.30 AS percentage, 'PASS' AS result, 'science_math' AS stream UNION ALL
+  SELECT '2025-26' AS session, 11 AS class_no, 2 AS roll_no, 'REG-1102' AS register_no, 'Pooja Math' AS name, 'Sunil Math' AS father_name, 'Anita Math' AS mother_name, '2007-04-20' AS dob, 0.00 AS monthly_total, 379.00 AS half_yearly_total, 394.00 AS annual_total, 773.00 AS grand_total, 77.30 AS percentage, 'PASS' AS result, 'science_math' AS stream UNION ALL
+  SELECT '2025-26' AS session, 11 AS class_no, 3 AS roll_no, 'REG-1103' AS register_no, 'Amit Physics' AS name, 'Rajesh Physics' AS father_name, 'Sneh Physics' AS mother_name, '2007-05-10' AS dob, 0.00 AS monthly_total, 327.00 AS half_yearly_total, 343.00 AS annual_total, 670.00 AS grand_total, 67.00 AS percentage, 'PASS' AS result, 'science_math' AS stream UNION ALL
+  SELECT '2025-26' AS session, 11 AS class_no, 4 AS roll_no, 'REG-1104' AS register_no, 'Kavya Bio' AS name, 'Vinay Bio' AS father_name, 'Sunita Bio' AS mother_name, '2007-06-15' AS dob, 0.00 AS monthly_total, 371.00 AS half_yearly_total, 388.00 AS annual_total, 759.00 AS grand_total, 75.90 AS percentage, 'PASS' AS result, 'science_bio' AS stream UNION ALL
+  SELECT '2025-26' AS session, 11 AS class_no, 5 AS roll_no, 'REG-1105' AS register_no, 'Sameer Verma' AS name, 'Ravi Verma' AS father_name, 'Sunita Verma' AS mother_name, '2007-07-22' AS dob, 0.00 AS monthly_total, 129.00 AS half_yearly_total, 141.00 AS annual_total, 270.00 AS grand_total, 27.00 AS percentage, 'FAIL' AS result, 'science_math' AS stream UNION ALL
+  SELECT '2025-26' AS session, 11 AS class_no, 6 AS roll_no, 'REG-1106' AS register_no, 'Neha Arts' AS name, 'Gopal Arts' AS father_name, 'Kamla Arts' AS mother_name, '2007-08-05' AS dob, 0.00 AS monthly_total, 324.00 AS half_yearly_total, 341.00 AS annual_total, 665.00 AS grand_total, 66.50 AS percentage, 'PASS' AS result, 'arts' AS stream UNION ALL
+  SELECT '2025-26' AS session, 11 AS class_no, 7 AS roll_no, 'REG-1107' AS register_no, 'Vikram Kumar' AS name, 'Vijay Kumar' AS father_name, 'Kavita Kumar' AS mother_name, '2007-09-12' AS dob, 0.00 AS monthly_total, 112.00 AS half_yearly_total, 123.00 AS annual_total, 235.00 AS grand_total, 23.50 AS percentage, 'FAIL' AS result, 'science_bio' AS stream UNION ALL
+  SELECT '2025-26' AS session, 11 AS class_no, 8 AS roll_no, 'REG-1108' AS register_no, 'Riya Sharma' AS name, 'Ramesh Sharma' AS father_name, 'Sunita Sharma' AS mother_name, '2007-10-18' AS dob, 0.00 AS monthly_total, 131.00 AS half_yearly_total, 142.00 AS annual_total, 273.00 AS grand_total, 27.30 AS percentage, 'FAIL' AS result, 'arts' AS stream
+) s
+JOIN result_batches rb ON rb.session = s.session AND rb.class_no = s.class_no;
+
+INSERT IGNORE INTO result_marks
+  (student_id, exam_type, subject_key, marks, is_absent, practical_marks, is_practical_absent)
+SELECT rs.id, m.exam_type, m.subject_key, m.marks, 0, m.practical_marks, 0
+FROM (
+  SELECT 9 AS class_no, 1 AS roll_no, 'monthly' AS exam_type, 'hindi' AS subject_key, 27.00 AS marks, NULL AS practical_marks UNION ALL
+  SELECT 9, 1, 'half_yearly', 'hindi', 62.00, NULL UNION ALL
+  SELECT 9, 1, 'annual', 'hindi', 64.00, NULL UNION ALL
+  SELECT 9 AS class_no, 1 AS roll_no, 'monthly' AS exam_type, 'english' AS subject_key, 26.00 AS marks, NULL AS practical_marks UNION ALL
+  SELECT 9, 1, 'half_yearly', 'english', 58.00, NULL UNION ALL
+  SELECT 9, 1, 'annual', 'english', 60.00, NULL UNION ALL
+  SELECT 9 AS class_no, 1 AS roll_no, 'monthly' AS exam_type, 'math_home_science' AS subject_key, 28.00 AS marks, NULL AS practical_marks UNION ALL
+  SELECT 9, 1, 'half_yearly', 'math_home_science', 65.00, NULL UNION ALL
+  SELECT 9, 1, 'annual', 'math_home_science', 66.00, NULL UNION ALL
+  SELECT 9 AS class_no, 1 AS roll_no, 'monthly' AS exam_type, 'social_science' AS subject_key, 26.00 AS marks, NULL AS practical_marks UNION ALL
+  SELECT 9, 1, 'half_yearly', 'social_science', 60.00, NULL UNION ALL
+  SELECT 9, 1, 'annual', 'social_science', 62.00, NULL UNION ALL
+  SELECT 9 AS class_no, 1 AS roll_no, 'monthly' AS exam_type, 'science' AS subject_key, 27.00 AS marks, NULL AS practical_marks UNION ALL
+  SELECT 9, 1, 'half_yearly', 'science', 63.00, NULL UNION ALL
+  SELECT 9, 1, 'annual', 'science', 65.00, NULL UNION ALL
+  SELECT 9 AS class_no, 1 AS roll_no, 'monthly' AS exam_type, 'art' AS subject_key, 25.00 AS marks, NULL AS practical_marks UNION ALL
+  SELECT 9, 1, 'half_yearly', 'art', 56.00, NULL UNION ALL
+  SELECT 9, 1, 'annual', 'art', 58.00, NULL UNION ALL
+  SELECT 9 AS class_no, 2 AS roll_no, 'monthly' AS exam_type, 'hindi' AS subject_key, 25.00 AS marks, NULL AS practical_marks UNION ALL
+  SELECT 9, 2, 'half_yearly', 'hindi', 56.00, NULL UNION ALL
+  SELECT 9, 2, 'annual', 'hindi', 58.00, NULL UNION ALL
+  SELECT 9 AS class_no, 2 AS roll_no, 'monthly' AS exam_type, 'english' AS subject_key, 24.00 AS marks, NULL AS practical_marks UNION ALL
+  SELECT 9, 2, 'half_yearly', 'english', 54.00, NULL UNION ALL
+  SELECT 9, 2, 'annual', 'english', 55.00, NULL UNION ALL
+  SELECT 9 AS class_no, 2 AS roll_no, 'monthly' AS exam_type, 'math_home_science' AS subject_key, 23.00 AS marks, NULL AS practical_marks UNION ALL
+  SELECT 9, 2, 'half_yearly', 'math_home_science', 50.00, NULL UNION ALL
+  SELECT 9, 2, 'annual', 'math_home_science', 53.00, NULL UNION ALL
+  SELECT 9 AS class_no, 2 AS roll_no, 'monthly' AS exam_type, 'social_science' AS subject_key, 25.00 AS marks, NULL AS practical_marks UNION ALL
+  SELECT 9, 2, 'half_yearly', 'social_science', 58.00, NULL UNION ALL
+  SELECT 9, 2, 'annual', 'social_science', 60.00, NULL UNION ALL
+  SELECT 9 AS class_no, 2 AS roll_no, 'monthly' AS exam_type, 'science' AS subject_key, 24.00 AS marks, NULL AS practical_marks UNION ALL
+  SELECT 9, 2, 'half_yearly', 'science', 55.00, NULL UNION ALL
+  SELECT 9, 2, 'annual', 'science', 57.00, NULL UNION ALL
+  SELECT 9 AS class_no, 2 AS roll_no, 'monthly' AS exam_type, 'art' AS subject_key, 26.00 AS marks, NULL AS practical_marks UNION ALL
+  SELECT 9, 2, 'half_yearly', 'art', 60.00, NULL UNION ALL
+  SELECT 9, 2, 'annual', 'art', 62.00, NULL UNION ALL
+  SELECT 9 AS class_no, 3 AS roll_no, 'monthly' AS exam_type, 'hindi' AS subject_key, 22.00 AS marks, NULL AS practical_marks UNION ALL
+  SELECT 9, 3, 'half_yearly', 'hindi', 48.00, NULL UNION ALL
+  SELECT 9, 3, 'annual', 'hindi', 50.00, NULL UNION ALL
+  SELECT 9 AS class_no, 3 AS roll_no, 'monthly' AS exam_type, 'english' AS subject_key, 20.00 AS marks, NULL AS practical_marks UNION ALL
+  SELECT 9, 3, 'half_yearly', 'english', 44.00, NULL UNION ALL
+  SELECT 9, 3, 'annual', 'english', 46.00, NULL UNION ALL
+  SELECT 9 AS class_no, 3 AS roll_no, 'monthly' AS exam_type, 'math_home_science' AS subject_key, 21.00 AS marks, NULL AS practical_marks UNION ALL
+  SELECT 9, 3, 'half_yearly', 'math_home_science', 45.00, NULL UNION ALL
+  SELECT 9, 3, 'annual', 'math_home_science', 47.00, NULL UNION ALL
+  SELECT 9 AS class_no, 3 AS roll_no, 'monthly' AS exam_type, 'social_science' AS subject_key, 22.00 AS marks, NULL AS practical_marks UNION ALL
+  SELECT 9, 3, 'half_yearly', 'social_science', 47.00, NULL UNION ALL
+  SELECT 9, 3, 'annual', 'social_science', 49.00, NULL UNION ALL
+  SELECT 9 AS class_no, 3 AS roll_no, 'monthly' AS exam_type, 'science' AS subject_key, 19.00 AS marks, NULL AS practical_marks UNION ALL
+  SELECT 9, 3, 'half_yearly', 'science', 42.00, NULL UNION ALL
+  SELECT 9, 3, 'annual', 'science', 44.00, NULL UNION ALL
+  SELECT 9 AS class_no, 3 AS roll_no, 'monthly' AS exam_type, 'art' AS subject_key, 23.00 AS marks, NULL AS practical_marks UNION ALL
+  SELECT 9, 3, 'half_yearly', 'art', 50.00, NULL UNION ALL
+  SELECT 9, 3, 'annual', 'art', 52.00, NULL UNION ALL
+  SELECT 9 AS class_no, 4 AS roll_no, 'monthly' AS exam_type, 'hindi' AS subject_key, 19.00 AS marks, NULL AS practical_marks UNION ALL
+  SELECT 9, 4, 'half_yearly', 'hindi', 42.00, NULL UNION ALL
+  SELECT 9, 4, 'annual', 'hindi', 44.00, NULL UNION ALL
+  SELECT 9 AS class_no, 4 AS roll_no, 'monthly' AS exam_type, 'english' AS subject_key, 18.00 AS marks, NULL AS practical_marks UNION ALL
+  SELECT 9, 4, 'half_yearly', 'english', 38.00, NULL UNION ALL
+  SELECT 9, 4, 'annual', 'english', 40.00, NULL UNION ALL
+  SELECT 9 AS class_no, 4 AS roll_no, 'monthly' AS exam_type, 'math_home_science' AS subject_key, 17.00 AS marks, NULL AS practical_marks UNION ALL
+  SELECT 9, 4, 'half_yearly', 'math_home_science', 36.00, NULL UNION ALL
+  SELECT 9, 4, 'annual', 'math_home_science', 39.00, NULL UNION ALL
+  SELECT 9 AS class_no, 4 AS roll_no, 'monthly' AS exam_type, 'social_science' AS subject_key, 20.00 AS marks, NULL AS practical_marks UNION ALL
+  SELECT 9, 4, 'half_yearly', 'social_science', 44.00, NULL UNION ALL
+  SELECT 9, 4, 'annual', 'social_science', 46.00, NULL UNION ALL
+  SELECT 9 AS class_no, 4 AS roll_no, 'monthly' AS exam_type, 'science' AS subject_key, 18.00 AS marks, NULL AS practical_marks UNION ALL
+  SELECT 9, 4, 'half_yearly', 'science', 40.00, NULL UNION ALL
+  SELECT 9, 4, 'annual', 'science', 41.00, NULL UNION ALL
+  SELECT 9 AS class_no, 4 AS roll_no, 'monthly' AS exam_type, 'art' AS subject_key, 21.00 AS marks, NULL AS practical_marks UNION ALL
+  SELECT 9, 4, 'half_yearly', 'art', 45.00, NULL UNION ALL
+  SELECT 9, 4, 'annual', 'art', 47.00, NULL UNION ALL
+  SELECT 9 AS class_no, 5 AS roll_no, 'monthly' AS exam_type, 'hindi' AS subject_key, 12.00 AS marks, NULL AS practical_marks UNION ALL
+  SELECT 9, 5, 'half_yearly', 'hindi', 25.00, NULL UNION ALL
+  SELECT 9, 5, 'annual', 'hindi', 28.00, NULL UNION ALL
+  SELECT 9 AS class_no, 5 AS roll_no, 'monthly' AS exam_type, 'english' AS subject_key, 10.00 AS marks, NULL AS practical_marks UNION ALL
+  SELECT 9, 5, 'half_yearly', 'english', 20.00, NULL UNION ALL
+  SELECT 9, 5, 'annual', 'english', 22.00, NULL UNION ALL
+  SELECT 9 AS class_no, 5 AS roll_no, 'monthly' AS exam_type, 'math_home_science' AS subject_key, 9.00 AS marks, NULL AS practical_marks UNION ALL
+  SELECT 9, 5, 'half_yearly', 'math_home_science', 18.00, NULL UNION ALL
+  SELECT 9, 5, 'annual', 'math_home_science', 20.00, NULL UNION ALL
+  SELECT 9 AS class_no, 5 AS roll_no, 'monthly' AS exam_type, 'social_science' AS subject_key, 11.00 AS marks, NULL AS practical_marks UNION ALL
+  SELECT 9, 5, 'half_yearly', 'social_science', 22.00, NULL UNION ALL
+  SELECT 9, 5, 'annual', 'social_science', 24.00, NULL UNION ALL
+  SELECT 9 AS class_no, 5 AS roll_no, 'monthly' AS exam_type, 'science' AS subject_key, 10.00 AS marks, NULL AS practical_marks UNION ALL
+  SELECT 9, 5, 'half_yearly', 'science', 19.00, NULL UNION ALL
+  SELECT 9, 5, 'annual', 'science', 21.00, NULL UNION ALL
+  SELECT 9 AS class_no, 5 AS roll_no, 'monthly' AS exam_type, 'art' AS subject_key, 12.00 AS marks, NULL AS practical_marks UNION ALL
+  SELECT 9, 5, 'half_yearly', 'art', 24.00, NULL UNION ALL
+  SELECT 9, 5, 'annual', 'art', 26.00, NULL UNION ALL
+  SELECT 9 AS class_no, 6 AS roll_no, 'monthly' AS exam_type, 'hindi' AS subject_key, 10.00 AS marks, NULL AS practical_marks UNION ALL
+  SELECT 9, 6, 'half_yearly', 'hindi', 20.00, NULL UNION ALL
+  SELECT 9, 6, 'annual', 'hindi', 22.00, NULL UNION ALL
+  SELECT 9 AS class_no, 6 AS roll_no, 'monthly' AS exam_type, 'english' AS subject_key, 9.00 AS marks, NULL AS practical_marks UNION ALL
+  SELECT 9, 6, 'half_yearly', 'english', 18.00, NULL UNION ALL
+  SELECT 9, 6, 'annual', 'english', 19.00, NULL UNION ALL
+  SELECT 9 AS class_no, 6 AS roll_no, 'monthly' AS exam_type, 'math_home_science' AS subject_key, 8.00 AS marks, NULL AS practical_marks UNION ALL
+  SELECT 9, 6, 'half_yearly', 'math_home_science', 15.00, NULL UNION ALL
+  SELECT 9, 6, 'annual', 'math_home_science', 17.00, NULL UNION ALL
+  SELECT 9 AS class_no, 6 AS roll_no, 'monthly' AS exam_type, 'social_science' AS subject_key, 10.00 AS marks, NULL AS practical_marks UNION ALL
+  SELECT 9, 6, 'half_yearly', 'social_science', 20.00, NULL UNION ALL
+  SELECT 9, 6, 'annual', 'social_science', 22.00, NULL UNION ALL
+  SELECT 9 AS class_no, 6 AS roll_no, 'monthly' AS exam_type, 'science' AS subject_key, 8.00 AS marks, NULL AS practical_marks UNION ALL
+  SELECT 9, 6, 'half_yearly', 'science', 16.00, NULL UNION ALL
+  SELECT 9, 6, 'annual', 'science', 18.00, NULL UNION ALL
+  SELECT 9 AS class_no, 6 AS roll_no, 'monthly' AS exam_type, 'art' AS subject_key, 11.00 AS marks, NULL AS practical_marks UNION ALL
+  SELECT 9, 6, 'half_yearly', 'art', 21.00, NULL UNION ALL
+  SELECT 9, 6, 'annual', 'art', 23.00, NULL UNION ALL
+  SELECT 9 AS class_no, 7 AS roll_no, 'monthly' AS exam_type, 'hindi' AS subject_key, 8.00 AS marks, NULL AS practical_marks UNION ALL
+  SELECT 9, 7, 'half_yearly', 'hindi', 15.00, NULL UNION ALL
+  SELECT 9, 7, 'annual', 'hindi', 17.00, NULL UNION ALL
+  SELECT 9 AS class_no, 7 AS roll_no, 'monthly' AS exam_type, 'english' AS subject_key, 7.00 AS marks, NULL AS practical_marks UNION ALL
+  SELECT 9, 7, 'half_yearly', 'english', 14.00, NULL UNION ALL
+  SELECT 9, 7, 'annual', 'english', 15.00, NULL UNION ALL
+  SELECT 9 AS class_no, 7 AS roll_no, 'monthly' AS exam_type, 'math_home_science' AS subject_key, 6.00 AS marks, NULL AS practical_marks UNION ALL
+  SELECT 9, 7, 'half_yearly', 'math_home_science', 12.00, NULL UNION ALL
+  SELECT 9, 7, 'annual', 'math_home_science', 14.00, NULL UNION ALL
+  SELECT 9 AS class_no, 7 AS roll_no, 'monthly' AS exam_type, 'social_science' AS subject_key, 8.00 AS marks, NULL AS practical_marks UNION ALL
+  SELECT 9, 7, 'half_yearly', 'social_science', 16.00, NULL UNION ALL
+  SELECT 9, 7, 'annual', 'social_science', 18.00, NULL UNION ALL
+  SELECT 9 AS class_no, 7 AS roll_no, 'monthly' AS exam_type, 'science' AS subject_key, 7.00 AS marks, NULL AS practical_marks UNION ALL
+  SELECT 9, 7, 'half_yearly', 'science', 13.00, NULL UNION ALL
+  SELECT 9, 7, 'annual', 'science', 14.00, NULL UNION ALL
+  SELECT 9 AS class_no, 7 AS roll_no, 'monthly' AS exam_type, 'art' AS subject_key, 9.00 AS marks, NULL AS practical_marks UNION ALL
+  SELECT 9, 7, 'half_yearly', 'art', 18.00, NULL UNION ALL
+  SELECT 9, 7, 'annual', 'art', 19.00, NULL UNION ALL
+  SELECT 9 AS class_no, 8 AS roll_no, 'monthly' AS exam_type, 'hindi' AS subject_key, 5.00 AS marks, NULL AS practical_marks UNION ALL
+  SELECT 9, 8, 'half_yearly', 'hindi', 10.00, NULL UNION ALL
+  SELECT 9, 8, 'annual', 'hindi', 12.00, NULL UNION ALL
+  SELECT 9 AS class_no, 8 AS roll_no, 'monthly' AS exam_type, 'english' AS subject_key, 4.00 AS marks, NULL AS practical_marks UNION ALL
+  SELECT 9, 8, 'half_yearly', 'english', 8.00, NULL UNION ALL
+  SELECT 9, 8, 'annual', 'english', 10.00, NULL UNION ALL
+  SELECT 9 AS class_no, 8 AS roll_no, 'monthly' AS exam_type, 'math_home_science' AS subject_key, 3.00 AS marks, NULL AS practical_marks UNION ALL
+  SELECT 9, 8, 'half_yearly', 'math_home_science', 7.00, NULL UNION ALL
+  SELECT 9, 8, 'annual', 'math_home_science', 8.00, NULL UNION ALL
+  SELECT 9 AS class_no, 8 AS roll_no, 'monthly' AS exam_type, 'social_science' AS subject_key, 5.00 AS marks, NULL AS practical_marks UNION ALL
+  SELECT 9, 8, 'half_yearly', 'social_science', 9.00, NULL UNION ALL
+  SELECT 9, 8, 'annual', 'social_science', 10.00, NULL UNION ALL
+  SELECT 9 AS class_no, 8 AS roll_no, 'monthly' AS exam_type, 'science' AS subject_key, 4.00 AS marks, NULL AS practical_marks UNION ALL
+  SELECT 9, 8, 'half_yearly', 'science', 8.00, NULL UNION ALL
+  SELECT 9, 8, 'annual', 'science', 9.00, NULL UNION ALL
+  SELECT 9 AS class_no, 8 AS roll_no, 'monthly' AS exam_type, 'art' AS subject_key, 6.00 AS marks, NULL AS practical_marks UNION ALL
+  SELECT 9, 8, 'half_yearly', 'art', 11.00, NULL UNION ALL
+  SELECT 9, 8, 'annual', 'art', 12.00, NULL UNION ALL
+  SELECT 11 AS class_no, 1 AS roll_no, 'half_yearly' AS exam_type, 'hindi' AS subject_key, 82.00 AS marks, NULL AS practical_marks UNION ALL
+  SELECT 11, 1, 'annual', 'hindi', 85.00, NULL UNION ALL
+  SELECT 11 AS class_no, 1 AS roll_no, 'half_yearly' AS exam_type, 'english' AS subject_key, 78.00 AS marks, NULL AS practical_marks UNION ALL
+  SELECT 11, 1, 'annual', 'english', 80.00, NULL UNION ALL
+  SELECT 11 AS class_no, 1 AS roll_no, 'half_yearly' AS exam_type, 'physics' AS subject_key, 56.00 AS marks, 26.00 AS practical_marks UNION ALL
+  SELECT 11, 1, 'annual', 'physics', 58.00, 27.00 UNION ALL
+  SELECT 11 AS class_no, 1 AS roll_no, 'half_yearly' AS exam_type, 'chemistry' AS subject_key, 54.00 AS marks, 25.00 AS practical_marks UNION ALL
+  SELECT 11, 1, 'annual', 'chemistry', 56.00, 26.00 UNION ALL
+  SELECT 11 AS class_no, 1 AS roll_no, 'half_yearly' AS exam_type, 'mathematics' AS subject_key, 84.00 AS marks, NULL AS practical_marks UNION ALL
+  SELECT 11, 1, 'annual', 'mathematics', 86.00, NULL UNION ALL
+  SELECT 11 AS class_no, 1 AS roll_no, 'half_yearly' AS exam_type, 'naitik_khel' AS subject_key, 60.00 AS marks, 27.00 AS practical_marks UNION ALL
+  SELECT 11, 1, 'annual', 'naitik_khel', 62.00, 28.00 UNION ALL
+  SELECT 11 AS class_no, 2 AS roll_no, 'half_yearly' AS exam_type, 'hindi' AS subject_key, 76.00 AS marks, NULL AS practical_marks UNION ALL
+  SELECT 11, 2, 'annual', 'hindi', 79.00, NULL UNION ALL
+  SELECT 11 AS class_no, 2 AS roll_no, 'half_yearly' AS exam_type, 'english' AS subject_key, 74.00 AS marks, NULL AS practical_marks UNION ALL
+  SELECT 11, 2, 'annual', 'english', 76.00, NULL UNION ALL
+  SELECT 11 AS class_no, 2 AS roll_no, 'half_yearly' AS exam_type, 'physics' AS subject_key, 52.00 AS marks, 24.00 AS practical_marks UNION ALL
+  SELECT 11, 2, 'annual', 'physics', 55.00, 25.00 UNION ALL
+  SELECT 11 AS class_no, 2 AS roll_no, 'half_yearly' AS exam_type, 'chemistry' AS subject_key, 50.00 AS marks, 25.00 AS practical_marks UNION ALL
+  SELECT 11, 2, 'annual', 'chemistry', 53.00, 26.00 UNION ALL
+  SELECT 11 AS class_no, 2 AS roll_no, 'half_yearly' AS exam_type, 'mathematics' AS subject_key, 78.00 AS marks, NULL AS practical_marks UNION ALL
+  SELECT 11, 2, 'annual', 'mathematics', 80.00, NULL UNION ALL
+  SELECT 11 AS class_no, 2 AS roll_no, 'half_yearly' AS exam_type, 'naitik_khel' AS subject_key, 58.00 AS marks, 26.00 AS practical_marks UNION ALL
+  SELECT 11, 2, 'annual', 'naitik_khel', 60.00, 27.00 UNION ALL
+  SELECT 11 AS class_no, 3 AS roll_no, 'half_yearly' AS exam_type, 'hindi' AS subject_key, 64.00 AS marks, NULL AS practical_marks UNION ALL
+  SELECT 11, 3, 'annual', 'hindi', 68.00, NULL UNION ALL
+  SELECT 11 AS class_no, 3 AS roll_no, 'half_yearly' AS exam_type, 'english' AS subject_key, 62.00 AS marks, NULL AS practical_marks UNION ALL
+  SELECT 11, 3, 'annual', 'english', 65.00, NULL UNION ALL
+  SELECT 11 AS class_no, 3 AS roll_no, 'half_yearly' AS exam_type, 'physics' AS subject_key, 46.00 AS marks, 22.00 AS practical_marks UNION ALL
+  SELECT 11, 3, 'annual', 'physics', 48.00, 23.00 UNION ALL
+  SELECT 11 AS class_no, 3 AS roll_no, 'half_yearly' AS exam_type, 'chemistry' AS subject_key, 44.00 AS marks, 21.00 AS practical_marks UNION ALL
+  SELECT 11, 3, 'annual', 'chemistry', 47.00, 22.00 UNION ALL
+  SELECT 11 AS class_no, 3 AS roll_no, 'half_yearly' AS exam_type, 'mathematics' AS subject_key, 68.00 AS marks, NULL AS practical_marks UNION ALL
+  SELECT 11, 3, 'annual', 'mathematics', 70.00, NULL UNION ALL
+  SELECT 11 AS class_no, 3 AS roll_no, 'half_yearly' AS exam_type, 'naitik_khel' AS subject_key, 54.00 AS marks, 25.00 AS practical_marks UNION ALL
+  SELECT 11, 3, 'annual', 'naitik_khel', 56.00, 26.00 UNION ALL
+  SELECT 11 AS class_no, 4 AS roll_no, 'half_yearly' AS exam_type, 'hindi' AS subject_key, 74.00 AS marks, NULL AS practical_marks UNION ALL
+  SELECT 11, 4, 'annual', 'hindi', 77.00, NULL UNION ALL
+  SELECT 11 AS class_no, 4 AS roll_no, 'half_yearly' AS exam_type, 'english' AS subject_key, 72.00 AS marks, NULL AS practical_marks UNION ALL
+  SELECT 11, 4, 'annual', 'english', 74.00, NULL UNION ALL
+  SELECT 11 AS class_no, 4 AS roll_no, 'half_yearly' AS exam_type, 'physics' AS subject_key, 50.00 AS marks, 24.00 AS practical_marks UNION ALL
+  SELECT 11, 4, 'annual', 'physics', 53.00, 25.00 UNION ALL
+  SELECT 11 AS class_no, 4 AS roll_no, 'half_yearly' AS exam_type, 'chemistry' AS subject_key, 48.00 AS marks, 23.00 AS practical_marks UNION ALL
+  SELECT 11, 4, 'annual', 'chemistry', 51.00, 24.00 UNION ALL
+  SELECT 11 AS class_no, 4 AS roll_no, 'half_yearly' AS exam_type, 'biology' AS subject_key, 54.00 AS marks, 26.00 AS practical_marks UNION ALL
+  SELECT 11, 4, 'annual', 'biology', 57.00, 27.00 UNION ALL
+  SELECT 11 AS class_no, 4 AS roll_no, 'half_yearly' AS exam_type, 'naitik_khel' AS subject_key, 58.00 AS marks, 26.00 AS practical_marks UNION ALL
+  SELECT 11, 4, 'annual', 'naitik_khel', 60.00, 27.00 UNION ALL
+  SELECT 11 AS class_no, 5 AS roll_no, 'half_yearly' AS exam_type, 'hindi' AS subject_key, 28.00 AS marks, NULL AS practical_marks UNION ALL
+  SELECT 11, 5, 'annual', 'hindi', 30.00, NULL UNION ALL
+  SELECT 11 AS class_no, 5 AS roll_no, 'half_yearly' AS exam_type, 'english' AS subject_key, 25.00 AS marks, NULL AS practical_marks UNION ALL
+  SELECT 11, 5, 'annual', 'english', 27.00, NULL UNION ALL
+  SELECT 11 AS class_no, 5 AS roll_no, 'half_yearly' AS exam_type, 'physics' AS subject_key, 18.00 AS marks, 10.00 AS practical_marks UNION ALL
+  SELECT 11, 5, 'annual', 'physics', 20.00, 11.00 UNION ALL
+  SELECT 11 AS class_no, 5 AS roll_no, 'half_yearly' AS exam_type, 'chemistry' AS subject_key, 16.00 AS marks, 10.00 AS practical_marks UNION ALL
+  SELECT 11, 5, 'annual', 'chemistry', 18.00, 11.00 UNION ALL
+  SELECT 11 AS class_no, 5 AS roll_no, 'half_yearly' AS exam_type, 'mathematics' AS subject_key, 22.00 AS marks, NULL AS practical_marks UNION ALL
+  SELECT 11, 5, 'annual', 'mathematics', 24.00, NULL UNION ALL
+  SELECT 11 AS class_no, 5 AS roll_no, 'half_yearly' AS exam_type, 'naitik_khel' AS subject_key, 40.00 AS marks, 20.00 AS practical_marks UNION ALL
+  SELECT 11, 5, 'annual', 'naitik_khel', 42.00, 21.00 UNION ALL
+  SELECT 11 AS class_no, 6 AS roll_no, 'half_yearly' AS exam_type, 'hindi' AS subject_key, 66.00 AS marks, NULL AS practical_marks UNION ALL
+  SELECT 11, 6, 'annual', 'hindi', 70.00, NULL UNION ALL
+  SELECT 11 AS class_no, 6 AS roll_no, 'half_yearly' AS exam_type, 'english' AS subject_key, 60.00 AS marks, NULL AS practical_marks UNION ALL
+  SELECT 11, 6, 'annual', 'english', 63.00, NULL UNION ALL
+  SELECT 11 AS class_no, 6 AS roll_no, 'half_yearly' AS exam_type, 'sociology' AS subject_key, 62.00 AS marks, NULL AS practical_marks UNION ALL
+  SELECT 11, 6, 'annual', 'sociology', 65.00, NULL UNION ALL
+  SELECT 11 AS class_no, 6 AS roll_no, 'half_yearly' AS exam_type, 'home_science' AS subject_key, 44.00 AS marks, 24.00 AS practical_marks UNION ALL
+  SELECT 11, 6, 'annual', 'home_science', 46.00, 25.00 UNION ALL
+  SELECT 11 AS class_no, 6 AS roll_no, 'half_yearly' AS exam_type, 'art' AS subject_key, 68.00 AS marks, NULL AS practical_marks UNION ALL
+  SELECT 11, 6, 'annual', 'art', 72.00, NULL UNION ALL
+  SELECT 11 AS class_no, 6 AS roll_no, 'half_yearly' AS exam_type, 'naitik_khel' AS subject_key, 56.00 AS marks, 25.00 AS practical_marks UNION ALL
+  SELECT 11, 6, 'annual', 'naitik_khel', 58.00, 26.00 UNION ALL
+  SELECT 11 AS class_no, 7 AS roll_no, 'half_yearly' AS exam_type, 'hindi' AS subject_key, 22.00 AS marks, NULL AS practical_marks UNION ALL
+  SELECT 11, 7, 'annual', 'hindi', 24.00, NULL UNION ALL
+  SELECT 11 AS class_no, 7 AS roll_no, 'half_yearly' AS exam_type, 'english' AS subject_key, 20.00 AS marks, NULL AS practical_marks UNION ALL
+  SELECT 11, 7, 'annual', 'english', 22.00, NULL UNION ALL
+  SELECT 11 AS class_no, 7 AS roll_no, 'half_yearly' AS exam_type, 'physics' AS subject_key, 15.00 AS marks, 8.00 AS practical_marks UNION ALL
+  SELECT 11, 7, 'annual', 'physics', 16.00, 9.00 UNION ALL
+  SELECT 11 AS class_no, 7 AS roll_no, 'half_yearly' AS exam_type, 'chemistry' AS subject_key, 14.00 AS marks, 8.00 AS practical_marks UNION ALL
+  SELECT 11, 7, 'annual', 'chemistry', 15.00, 9.00 UNION ALL
+  SELECT 11 AS class_no, 7 AS roll_no, 'half_yearly' AS exam_type, 'biology' AS subject_key, 16.00 AS marks, 9.00 AS practical_marks UNION ALL
+  SELECT 11, 7, 'annual', 'biology', 18.00, 10.00 UNION ALL
+  SELECT 11 AS class_no, 7 AS roll_no, 'half_yearly' AS exam_type, 'naitik_khel' AS subject_key, 35.00 AS marks, 18.00 AS practical_marks UNION ALL
+  SELECT 11, 7, 'annual', 'naitik_khel', 38.00, 19.00 UNION ALL
+  SELECT 11 AS class_no, 8 AS roll_no, 'half_yearly' AS exam_type, 'hindi' AS subject_key, 26.00 AS marks, NULL AS practical_marks UNION ALL
+  SELECT 11, 8, 'annual', 'hindi', 28.00, NULL UNION ALL
+  SELECT 11 AS class_no, 8 AS roll_no, 'half_yearly' AS exam_type, 'english' AS subject_key, 24.00 AS marks, NULL AS practical_marks UNION ALL
+  SELECT 11, 8, 'annual', 'english', 26.00, NULL UNION ALL
+  SELECT 11 AS class_no, 8 AS roll_no, 'half_yearly' AS exam_type, 'sociology' AS subject_key, 25.00 AS marks, NULL AS practical_marks UNION ALL
+  SELECT 11, 8, 'annual', 'sociology', 27.00, NULL UNION ALL
+  SELECT 11 AS class_no, 8 AS roll_no, 'half_yearly' AS exam_type, 'home_science' AS subject_key, 18.00 AS marks, 10.00 AS practical_marks UNION ALL
+  SELECT 11, 8, 'annual', 'home_science', 20.00, 11.00 UNION ALL
+  SELECT 11 AS class_no, 8 AS roll_no, 'half_yearly' AS exam_type, 'art' AS subject_key, 28.00 AS marks, NULL AS practical_marks UNION ALL
+  SELECT 11, 8, 'annual', 'art', 30.00, NULL UNION ALL
+  SELECT 11 AS class_no, 8 AS roll_no, 'half_yearly' AS exam_type, 'naitik_khel' AS subject_key, 42.00 AS marks, 20.00 AS practical_marks UNION ALL
+  SELECT 11, 8, 'annual', 'naitik_khel', 44.00, 21.00
+) m
+JOIN result_students rs ON rs.session = '2025-26' AND rs.class_no = m.class_no AND rs.roll_no = m.roll_no;
+
+-- ---------------------------------------------------------------------
+-- 10.7 Initial Activity Log
 -- ---------------------------------------------------------------------
 INSERT INTO activity_logs (admin_id, action, entity, entity_id, message)
 SELECT 1, 'SEED', 'system', NULL, 'Consolidated database schema and seed initialized'

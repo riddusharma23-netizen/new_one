@@ -772,7 +772,7 @@ export default function Teachers() {
         </div>
       </div>
     );
-  }))
+  })}
 </div>
 
     </div>
@@ -1175,7 +1175,6 @@ Medical & Support Staff Layout
 
     </div>
   ))}
-</div>
 </div>
 
 </section>
