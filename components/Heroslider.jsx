@@ -102,12 +102,65 @@ export default function HeroSlider() {
             {/* Overlay */}
             <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-r from-slate-950/75 via-slate-950/40 to-slate-950/10 px-5 pb-10 text-left sm:px-10 md:justify-start md:px-16 lg:px-24">
               <div className="home-hero-copy max-w-2xl text-white">
-                <span data-entrance-item className="inline-flex items-center gap-2 rounded-full border border-white/30 bg-white/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-orange-100 backdrop-blur-sm sm:text-xs">
+                <span data-entrance-item className="
+
+
+
+
+          inline-flex
+
+
+
+          px-6
+
+          py-2
+
+
+
+          rounded-full
+
+
+
+          bg-[#F8F400]
+
+          backdrop-blur
+
+          text-[#B70F17]
+
+          shadow-lg
+
+          bold
+
+          text-sm
+
+          font-semibold
+
+          tracking-wider
+">
                   Smt. Champi Devi Inter College
                 </span>
-                <h2 data-entrance-item className="mt-5 text-4xl font-black leading-[1.05] tracking-tight drop-shadow-lg sm:text-5xl md:text-6xl lg:text-7xl">
-                  {slide.title}
-                </h2>
+              <h2
+  data-entrance-item
+  className="
+    mt-8
+    text-3xl
+    sm:text-4xl
+    md:text-5xl
+    lg:text-6xl
+    font-black
+    leading-tight
+    tracking-tight
+    drop-shadow-lg
+    text-white
+  "
+>
+  {slide.title.split(" ").slice(0, 2).join(" ")}
+
+  <span className="text-[#B70F17]">
+    {" "}
+    {slide.title.split(" ").slice(2).join(" ")}
+  </span>
+</h2>
                 <p data-entrance-item className="mt-4 max-w-xl text-sm leading-6 text-white/85 drop-shadow sm:mt-5 sm:text-lg sm:leading-8">
                   {slide.desc}
                 </p>
@@ -115,7 +168,7 @@ export default function HeroSlider() {
                   type="button"
                   data-entrance-item
                   onClick={() => schoolDialogRef.current?.showModal()}
-                  className="motion-cta mt-6 inline-flex min-h-11 items-center justify-center rounded-full bg-[#f4c15a] px-6 py-3 text-sm font-extrabold text-[#542b24] shadow-lg transition hover:-translate-y-0.5 hover:bg-white focus-visible:outline-white sm:mt-8"
+                  className="mt-8 inline-flex items-center gap-2 rounded-full bg-[#B60F17] px-7 py-3 font-bold text-[#F8F400] transition hover:bg-[#8a0c12]"
                 >
                   Discover our school
                 </button>

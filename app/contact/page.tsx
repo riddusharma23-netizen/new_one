@@ -149,7 +149,7 @@ export default function ContactSection() {
                 sm:text-5xl
                 lg:text-6xl
 
-                font-black
+                
 
                 leading-tight
                 "
@@ -199,7 +199,7 @@ export default function ContactSection() {
                   "
                 >
                   <Image
-                    src="/school.jpg"
+                    src="/images/homehero/SCHOOL.jpg"
                     alt="school"
                     fill
                     className="object-cover"
@@ -411,264 +411,255 @@ to-[#FF6A00]
 </section>
 
 
-{/*  form section */}
+{/* ================= CONTACT FORM SECTION ================= */}
 
-<section
-  className="
-  py-24
-  px-5
+<section className="bg-gradient-to-b from-white to-[#FFF9F3] px-4 py-12 sm:px-6 lg:py-16">
 
-  bg-gradient-to-b
-  from-white
-  to-blue-50
-  "
->
-  <div
-    className="
-    max-w-[1450px]
-    mx-auto
+  <div className="mx-auto max-w-[1350px] overflow-hidden rounded-[28px] border border-[#B60F17]/15 bg-white shadow-[0_15px_50px_rgba(182,15,23,0.08)]">
 
-    rounded-[36px]
+    <div className="grid grid-cols-1 lg:grid-cols-2">
 
-    overflow-hidden
+      {/* ================= LEFT IMAGE ================= */}
 
-    shadow-[0_20px_80px_rgba(0,0,0,.08)]
-
-    bg-white
-    "
-  >
-
-    <div
-      className="
-      grid
-
-      lg:grid-cols-2
-      "
-    >
-
-      {/* LEFT IMAGE */}
-      <div
-        className="
-        relative
-
-        min-h-[380px]
-        lg:min-h-[760px]
-
-        overflow-hidden
-        "
-      >
+      <div className="relative min-h-[320px] overflow-hidden lg:min-h-[600px]">
 
         <Image
           src="/contact-illustration.jpg"
-          alt="contact"
+          alt="Champi Devi Inter College"
           fill
+          sizes="(max-width: 1024px) 100vw, 50vw"
           className="object-cover"
         />
 
-        <div
-          className="
-          absolute
-          inset-0
+        {/* Image Overlay */}
 
-          bg-gradient-to-tr
-          from-blue-900/20
-          via-transparent
-          to-[#FF4500]/20
-          "
-        />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#430609]/90 via-black/10 to-transparent" />
+
+        {/* School Name */}
+
+        <div className="absolute left-6 top-6 rounded-full border border-white/30 bg-white/20 px-5 py-2 text-sm font-semibold text-white backdrop-blur-md">
+
+          Champi Devi Inter College
+
+        </div>
+
+        {/* Image Content */}
+
+        <div className="absolute bottom-0 left-0 right-0 p-7 md:p-10">
+
+          <div className="mb-5 h-1 w-16 rounded-full bg-[#F8F000]" />
+
+          <h3 className="text-3xl font-bold leading-tight text-white md:text-4xl">
+
+            Connecting Today,
+
+            <span className="mt-2 block text-[#F8F000]">
+              Building Tomorrow.
+            </span>
+
+          </h3>
+
+          <p className="mt-4 max-w-md text-sm leading-7 text-white/90 md:text-base">
+
+            Every great journey begins with a conversation.
+            Connect with us to explore a brighter future.
+
+          </p>
+
+        </div>
 
       </div>
 
-      {/* RIGHT FORM */}
-      <div
-        className="
-        p-8
-        md:p-12
-        lg:p-16
-        "
-      >
+      {/* ================= RIGHT FORM ================= */}
 
-        <span
-          className="
-          inline-flex
+      <div className="relative p-6 sm:p-9 lg:p-12">
 
-          px-5
-          py-2
+        {/* Background Decoration */}
 
-          rounded-full
+        <div className="pointer-events-none absolute right-0 top-0 h-40 w-40 rounded-full bg-[#F8F000]/10 blur-3xl" />
 
-          text-[#B60F17]
+        {/* Heading */}
 
+        <div className="relative">
 
-          bg-[#F8F000]
-          "
+          <span className="inline-flex items-center gap-2 rounded-full border border-[#B60F17]/10 bg-[#FFFBE0] px-5 py-2 text-xs font-bold tracking-widest text-[#B60F17]">
+
+            <span className="h-2 w-2 rounded-full bg-[#B60F17]" />
+
+            CONTACT US
+
+          </span>
+
+          <h2 className="mt-5 text-3xl font-bold text-[#222] md:text-4xl">
+
+            Get In <span className="text-[#B60F17]">Touch</span>
+
+          </h2>
+
+          {/* Divider */}
+
+          <div className="mt-4 flex items-center gap-2">
+
+            <span className="h-1 w-12 rounded-full bg-[#B60F17]" />
+
+            <span className="h-1 w-5 rounded-full bg-[#FF6A00]" />
+
+            <span className="h-1 w-2 rounded-full bg-[#F8F000]" />
+
+          </div>
+
+          <p className="mt-4 text-[15px] leading-7 text-gray-600">
+
+            Have questions about admissions, academics or school
+            facilities? We would love to hear from you.
+
+          </p>
+
+        </div>
+
+        {/* ================= FORM ================= */}
+
+        <form
+          className="relative mt-7 space-y-5"
+          onSubmit={(event) => event.preventDefault()}
         >
-          CONTACT US
-        </span>
 
-        <h2
-          className="
-          mt-6
+          {/* Name And Email */}
 
-          text-4xl
-          md:text-4xl
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
 
-          font-black
+            <div>
 
-          text-black
-          "
-        >
-          Get In Touch
-        </h2>
+              <label
+                htmlFor="contact-name"
+                className="mb-2 block text-sm font-semibold text-gray-700"
+              >
+                Full Name <span className="text-[#B60F17]">*</span>
+              </label>
 
-        <p
-          className="
-          mt-5
+              <input
+                id="contact-name"
+                name="name"
+                type="text"
+                placeholder="Enter your name"
+                required
+                className="h-[52px] w-full rounded-xl border border-gray-200 bg-gray-50 px-4 text-sm outline-none transition-all duration-300 focus:border-[#B60F17] focus:bg-white focus:ring-4 focus:ring-[#B60F17]/5"
+              />
 
-          text-gray-600
+            </div>
 
-          leading-8
-          "
-        >
-          Have questions? Fill out the form and our
-          team will get back to you shortly.
-        </p>
+            <div>
 
-        {/* FORM */}
-        <form className="mt-10">
+              <label
+                htmlFor="contact-email"
+                className="mb-2 block text-sm font-semibold text-gray-700"
+              >
+                Email Address <span className="text-[#B60F17]">*</span>
+              </label>
 
-          <div
-            className="
-            grid
-            md:grid-cols-2
+              <input
+                id="contact-email"
+                name="email"
+                type="email"
+                placeholder="Enter your email"
+                required
+                className="h-[52px] w-full rounded-xl border border-gray-200 bg-gray-50 px-4 text-sm outline-none transition-all duration-300 focus:border-[#B60F17] focus:bg-white focus:ring-4 focus:ring-[#B60F17]/5"
+              />
 
-            gap-6
-            "
-          >
+            </div>
 
-            <input
-              type="text"
-              placeholder="Your Name"
-              className="
-              h-[60px]
+          </div>
 
-              rounded-[20px]
+          {/* Phone And Subject */}
 
-              px-6
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
 
-              border
+            <div>
 
-              outline-none
+              <label
+                htmlFor="contact-phone"
+                className="mb-2 block text-sm font-semibold text-gray-700"
+              >
+                Phone Number
+              </label>
 
-              focus:border-[#B60F17]
+              <input
+                id="contact-phone"
+                name="phone"
+                type="tel"
+                placeholder="Enter phone number"
+                className="h-[52px] w-full rounded-xl border border-gray-200 bg-gray-50 px-4 text-sm outline-none transition-all duration-300 focus:border-[#B60F17] focus:bg-white focus:ring-4 focus:ring-[#B60F17]/5"
+              />
 
+            </div>
 
-              duration-300
-              "
-            />
+            <div>
 
-            <input
-              type="email"
-              placeholder="Your Email"
-              className="
-              h-[60px]
+              <label
+                htmlFor="contact-subject"
+                className="mb-2 block text-sm font-semibold text-gray-700"
+              >
+                Subject <span className="text-[#B60F17]">*</span>
+              </label>
 
-              rounded-[20px]
+              <select
+                id="contact-subject"
+                name="subject"
+                defaultValue=""
+                required
+                className="h-[52px] w-full cursor-pointer rounded-xl border border-gray-200 bg-gray-50 px-4 text-sm text-gray-600 outline-none transition-all duration-300 focus:border-[#B60F17] focus:bg-white focus:ring-4 focus:ring-[#B60F17]/5"
+              >
 
-              px-6
+                <option value="" disabled>Select subject</option>
+                <option value="admission">Admission Enquiry</option>
+                <option value="academic">Academic Enquiry</option>
+                <option value="fees">Fee Enquiry</option>
+                <option value="result">Result Enquiry</option>
+                <option value="general">General Enquiry</option>
+                <option value="other">Other</option>
 
-              border
+              </select>
 
-              outline-none
+            </div>
 
-              focus:border-[#B60F17]
+          </div>
 
-              "
+          {/* Message */}
+
+          <div>
+
+            <label
+              htmlFor="contact-message"
+              className="mb-2 block text-sm font-semibold text-gray-700"
+            >
+              Your Message <span className="text-[#B60F17]">*</span>
+            </label>
+
+            <textarea
+              id="contact-message"
+              name="message"
+              rows={4}
+              placeholder="Write your message here..."
+              required
+              className="w-full resize-none rounded-xl border border-gray-200 bg-gray-50 p-4 text-sm outline-none transition-all duration-300 focus:border-[#B60F17] focus:bg-white focus:ring-4 focus:ring-[#B60F17]/5"
             />
 
           </div>
 
-          <input
-            type="text"
-            placeholder="Your Subject"
-            className="
-            mt-6
+          {/* Submit Button */}
 
-            w-full
+          <button
+            type="submit"
+            className="group inline-flex w-full items-center justify-center gap-3 rounded-xl bg-[#F8F000] px-8 py-3.5 font-semibold text-[#B60F17] shadow-md transition-all duration-300 hover:-translate-y-1 hover:bg-[#B60F17] hover:text-[#F8F000] hover:shadow-[0_10px_25px_rgba(182,15,23,0.2)] sm:w-auto"
+          >
 
-            h-[60px]
+            Send Message
 
-            rounded-[20px]
+            <span className="text-xl transition-transform duration-300 group-hover:translate-x-1">
+              →
+            </span>
 
-            px-6
-
-            border
-
-            outline-none
-
-            focus:border-[#B60F17]
-
-            "
-          />
-
-          <textarea
-            rows={5}
-            placeholder="Write Your Message"
-            className="
-            mt-6
-
-            w-full
-
-            rounded-[20px]
-
-            p-6
-
-            border
-
-            resize-none
-
-            outline-none
-
-            focus:border-[#B60F17]
-
-            "
-          />
-
-         <Link
-  href="/about"
-  className="
-    relative
-    inline-flex
-    items-center
-    justify-center
-    overflow-hidden
-
-    mt-7
-    px-8
-    py-3
-
-    rounded-xl
-    bg-[#F8F000]
-
-    text-[#B60F17]
-    font-semibold
-    tracking-wide
-
-    transition-all
-    duration-500
-    ease-out
-
-    hover:shadow-[0_0_25px_rgba(59,130,246,0.6)]
-    hover:-translate-y-1
-
-   hover:bg-[#B60F17]
-   hover:text-[#F8F000]
-  "
->
-  <span className="relative z-10">
-    Explore →
-  </span>
-</Link>
+          </button>
 
         </form>
 
@@ -677,7 +668,10 @@ to-[#FF6A00]
     </div>
 
   </div>
+
 </section>
+
+
     </main>
   );
 }

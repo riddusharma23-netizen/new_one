@@ -48,7 +48,7 @@ export const infrastructureData = {
       id: 4,
       icon: HeartHandshake,
       title: "Character Building with ISKCON Vrindavan: ",
-      image: "/images/about/iskcon.jpg",
+      image: "/images/about/ISKCON-Temple.jpg",
       description:
         "Education without values is incomplete. Representatives from ISKCON Vrindavan visit the campus weekly to conduct moral science and character-building  sessions for both students and teachers. ",
 
